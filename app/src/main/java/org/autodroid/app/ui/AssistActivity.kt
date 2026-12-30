@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.speech.*
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,7 +64,7 @@ class AssistActivity : ComponentActivity(), AssistUi {
     var hint by mutableStateOf(""); private set
     var typing by mutableStateOf(false); private set
     var shown by mutableStateOf(false); private set
-    private var prefix = ""; private var assistant: Assistant? = null; private var job: Job? = null; private var closing: Job? = null
+    private var prefix = ""; private var assistant: Assistant? = null; private var job: Job? = null; private var closing: Job? = null; private var voice: Job? = null
     private var rec: SpeechRecognizer? = null; private var noOffline = false
     private var perm: CompletableDeferred<Unit>? = null; private var back: CompletableDeferred<Unit>? = null
     private val askPerm = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { perm?.complete(Unit); perm = null }
@@ -89,7 +90,7 @@ class AssistActivity : ComponentActivity(), AssistUi {
     }
 
     private fun begin(i: Intent) {
-        closing?.cancel(); val q = if (external(i)) "" else i.getStringExtra(QUICK).orEmpty(); prefix = ""; hint = ""; heard = ""; typing = q == "type"
+        closing?.cancel(); hush(); val q = if (external(i)) "" else i.getStringExtra(QUICK).orEmpty(); prefix = ""; hint = ""; heard = ""; typing = q == "type"
         when (q) {
             "agenda" -> return agenda()
             "event" -> { prefix = tr("Aggiungi questo al calendario: ", "Add this to the calendar: "); hint = tr("Che cosa, e quando?", "What, and when?") }
@@ -101,7 +102,7 @@ class AssistActivity : ComponentActivity(), AssistUi {
     // ---- ascolto ----
 
     fun listen() {
-        closing?.cancel(); typing = false; stopVoice()
+        closing?.cancel(); typing = false; hush(); stopVoice(); if (ask == null) byVoice = true
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { lifecycleScope.launch {
             request(listOf(Manifest.permission.RECORD_AUDIO))
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen() else { typing = true; hint = tr("Senza microfono puoi scrivere la richiesta", "Without the microphone you can type your request") }
@@ -116,37 +117,40 @@ class AssistActivity : ComponentActivity(), AssistUi {
             override fun onRmsChanged(v: Float) { level = ((v + 2f) / 12f).coerceIn(0f, 1f) }
             override fun onEndOfSpeech() { level = 0f }
             override fun onPartialResults(b: Bundle?) { if (rec === r) first(b).let { if (it.isNotEmpty()) heard = it } }
-            override fun onResults(b: Bundle?) { if (rec !== r) return; val t = first(b).ifEmpty { heard }; stopVoice(); if (t.isEmpty()) unheard() else send(t) }
+            override fun onResults(b: Bundle?) { if (rec !== r) return; val t = first(b).ifEmpty { heard }; stopVoice(); if (t.isEmpty()) unheard() else heardAll(t) }
             override fun onError(e: Int) {
                 if (rec !== r) return; stopVoice()
                 when {
                     // La lingua non è scaricata sul telefono, o il servizio locale non risponde: si passa a quello predefinito.
                     offline && e !in setOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT) -> { noOffline = true; listen() }
-                    e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> if (heard.isNotEmpty()) send(heard) else unheard()
+                    e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> if (heard.isNotEmpty()) heardAll(heard) else unheard()
                     else -> hint = tr("Riconoscimento vocale non riuscito: riprova o scrivi", "Speech recognition failed: try again or type") + " ($e)"
                 }
             }
         })
         r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, language()).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName))
     }
-    private fun unheard() { hint = tr("Non ho sentito nulla. Tocca il microfono e riprova.", "I did not hear anything. Tap the microphone and try again.") }
-    private fun stopVoice() { val r = rec; rec = null; r?.runCatching { cancel(); destroy() }; level = 0f; if (mode == AssistMode.LISTEN) mode = AssistMode.IDLE }
+    /** Ciò che è stato detto: una richiesta, oppure la risposta alla domanda sullo schermo. */
+    private fun heardAll(t: String) { if (ask != null) answered(t) else send(t) }
+    private fun unheard() { hint = if (ask != null) tr("Non ho sentito. Tocca il microfono e di' sì o no.", "I did not hear you. Tap the microphone and say yes or no.") else tr("Non ho sentito nulla. Tocca il microfono e riprova.", "I did not hear anything. Tap the microphone and try again.") }
+    private fun stopVoice() { val r = rec; rec = null; r?.runCatching { cancel(); destroy() }; level = 0f; if (mode == AssistMode.LISTEN) mode = if (job?.isActive == true) AssistMode.THINK else AssistMode.IDLE }
     /** Toccare di nuovo il microfono chiude la frase; senza parole, annulla. */
-    fun endSpeech() { if (heard.isEmpty()) stopVoice() else { val t = heard; stopVoice(); send(t) } }
-    fun type() { stopVoice(); closing?.cancel(); typing = true }
+    fun endSpeech() { if (heard.isEmpty()) stopVoice() else { val t = heard; stopVoice(); heardAll(t) } }
+    fun type() { hush(); if (ask == null) byVoice = false; stopVoice(); closing?.cancel(); typing = true }
 
     // ---- richiesta ----
 
     fun send(text: String) {
-        val t = text.trim(); if (t.isEmpty() || job?.isActive == true) return
-        stopVoice(); closing?.cancel(); typing = false; heard = ""; hint = ""; lines += AssistLine.You(t); mode = AssistMode.THINK; val full = prefix + t; prefix = ""
+        val t = text.trim(); if (t.isEmpty()) return; if (ask != null) return answered(t); if (job?.isActive == true) return
+        hush(); stopVoice(); closing?.cancel(); typing = false; heard = ""; hint = ""; lines += AssistLine.You(t); mode = AssistMode.THINK; val full = prefix + t; prefix = ""
         job = lifecycleScope.launch {
             try {
                 val a = assistant ?: AssistDevice.assistant(this@AssistActivity).also { assistant = it }
                 val r = Ai.guarded { a.ask(full) }; mode = AssistMode.IDLE; if (r.text.isNotEmpty()) lines += AssistLine.Said(r.text)
-                if (!visible) { if (r.text.isNotEmpty() && !r.left) toast(this@AssistActivity, r.text); speak(r.text); return@launch finish() }
-                speak(r.text)
-                if (r.text.trimEnd().endsWith("?")) listen() else if (r.acted && !r.read) closeSoon()
+                // Fuori dalla finestra non si parla: nessun tocco potrebbe più interrompere la voce. Chi conta sull'ascolto trova il testo sullo schermo.
+                if (!visible) { if (r.text.isNotEmpty() && (!r.left || aloud)) toast(this@AssistActivity, r.text); return@launch finish() }
+                val next = { if (r.text.trimEnd().endsWith("?")) listen() else if (r.acted && !r.read) closeSoon() }
+                if (aloud && r.text.isNotEmpty() && front) say(r.text, next) else next()
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 mode = AssistMode.IDLE; lines += AssistLine.Said(e.message ?: e.toString(), true); if (!visible) { toast(this@AssistActivity, e.message ?: e.toString()); finish() }
             }
@@ -155,8 +159,18 @@ class AssistActivity : ComponentActivity(), AssistUi {
     fun stop() { job?.cancel(); ask?.answer?.complete(false); ask = null; mode = AssistMode.IDLE }
     private fun closeSoon() { closing?.cancel(); closing = lifecycleScope.launch { delay(4500); dismiss() } }
     fun keepOpen() { closing?.cancel() }
-    fun dismiss() { stopVoice(); shown = false; lifecycleScope.launch { delay(200); finish() } }
-    private suspend fun speak(t: String) { if (t.isNotEmpty() && Store.setting("assist_speak") == "true") AssistDevice.run(Node("speak", mapOf("text" to "{ai=t}", "lang" to language(), "wait" to "true", "flush" to "true")), mapOf("ai:t" to t)) }
+    fun dismiss() { hush(); stopVoice(); shown = false; lifecycleScope.launch { delay(200); finish() } }
+    private val aloud get() = Store.setting("assist_speak") == "true"
+    /** Legge [t] e poi prosegue con [next]; se viene zittita, [next] non parte. Resta fuori da [job], così mentre parla si può già chiedere altro. */
+    private fun say(t: String, next: () -> Unit) { voice?.cancel(); voice = lifecycleScope.launch {
+        AssistDevice.run(Node("speak", mapOf("text" to "{ai=t}", "lang" to language(), "wait" to "true", "flush" to "true")), mapOf("ai:t" to t)); voice = null; next()
+    } }
+    fun hush() { voice?.cancel(); voice = null }
+    /** Qualunque tocco zittisce la voce, anche su un punto vuoto. */
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) hush(); return super.dispatchTouchEvent(e) }
+    /** Tendina delle notifiche, menu di spegnimento, un'altra finestra: l'utente sta facendo altro. */
+    override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); front = f; if (!f) hush() }
+    private var front = true
 
     /** Impegni di oggi, letti sul telefono senza passare dall'AI. */
     private fun agenda() {
@@ -177,8 +191,28 @@ class AssistActivity : ComponentActivity(), AssistUi {
     override fun step(s: AssistStep) { runOnUiThread { val i = lines.indexOfFirst { it is AssistLine.Did && it.s === s }; val n = AssistLine.Did(s, s.state); if (i < 0) lines += n else lines[i] = n; if (s.state == "ok") window.decorView.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY) } }
     private suspend fun question(title: String, detail: String, yes: String): Boolean = withContext(Dispatchers.Main) {
         if (!visible) startActivity(Intent(this@AssistActivity, AssistActivity::class.java).putExtra(FRONT, true).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-        val a = AssistAsk(title, detail, yes, CompletableDeferred()); ask = a
-        try { a.answer.await() } finally { if (ask === a) ask = null }
+        val a = AssistAsk(title, detail, yes, CompletableDeferred()); ask = a; tries = 0; hint = ""; heard = ""
+        askAloud(a, "$title. ${detail.replace("→", tr("diventa", "becomes")).replace("\n", ", ")}. " + tr("Sì o no?", "Yes or no?"))
+        try { a.answer.await() } finally { if (ask === a) { ask = null; hush(); stopVoice(); hint = ""; heard = "" } }
+    }
+    /** Vero se l'ultima richiesta è stata detta e non scritta: solo allora il microfono si riapre per la risposta. */
+    private var byVoice = false; private var tries = 0
+    /** Legge la domanda e poi ascolta la risposta. I pulsanti restano sempre validi. */
+    private fun askAloud(a: AssistAsk, t: String) {
+        if (!aloud && !byVoice) return
+        voice?.cancel(); voice = lifecycleScope.launch {
+            // Dopo essere tornata davanti la finestra impiega un attimo; senza finestra non si parla e non si ascolta.
+            if (!Kit.poll(3000, 100) { front && visible }) return@launch
+            if (aloud) AssistDevice.run(Node("speak", mapOf("text" to "{ai=t}", "lang" to language(), "wait" to "true", "flush" to "true")), mapOf("ai:t" to t))
+            voice = null; if (ask === a) hear()
+        }
+    }
+    private fun hear() { if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED && SpeechRecognizer.isRecognitionAvailable(this)) { hint = tr("Di' sì o no", "Say yes or no"); listen() } }
+    private fun answered(t: String) {
+        val a = ask ?: return; stopVoice(); heard = ""; val r = SpokenAnswer.of(t)
+        if (r != null) { a.answer.complete(r); return }
+        val m = tr("Ho capito «$t». Rispondi sì o no.", "I heard “$t”. Please answer yes or no."); hint = m
+        if (++tries < 3) askAloud(a, m)
     }
     override suspend fun confirm(p: AssistPlan) = question(p.label + "?", p.detail, tr("Conferma", "Confirm"))
     private suspend fun request(l: List<String>) { val d = CompletableDeferred<Unit>(); perm = d; askPerm.launch(l.toTypedArray()); d.await() }
@@ -192,11 +226,11 @@ class AssistActivity : ComponentActivity(), AssistUi {
     fun openApp(where: String) { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.OPEN, where).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)); finish() }
 
     private var paused = false
-    override fun onPause() { super.onPause(); paused = true }
+    override fun onPause() { super.onPause(); paused = true; hush() }
     override fun onResume() { super.onResume(); if (paused) { paused = false; back?.complete(Unit); back = null } }
     /** Uscire equivale a chiudere, tranne mentre un'azione è in corso o l'utente sta concedendo un accesso. */
-    override fun onStop() { super.onStop(); stopVoice(); if (job?.isActive != true && !isChangingConfigurations) finish() }
-    override fun onDestroy() { stopVoice(); super.onDestroy() }
+    override fun onStop() { super.onStop(); hush(); stopVoice(); if (job?.isActive != true && !isChangingConfigurations) finish() }
+    override fun onDestroy() { hush(); stopVoice(); super.onDestroy() }
     override fun finish() { super.finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
 
     companion object {
@@ -211,13 +245,13 @@ class AssistActivity : ComponentActivity(), AssistUi {
 // ---- aspetto ----
 
 @Composable private fun AssistSheet(a: AssistActivity) {
-    val k = LocalFocusRequester(); val scroll = rememberLazyListState(); val busy = a.mode == AssistMode.THINK
+    val k = LocalFocusRequester(); val scroll = rememberLazyListState(); val busy = a.mode == AssistMode.THINK && a.ask == null
     BackHandler { a.dismiss() }
     LaunchedEffect(a.lines.size, a.ask) { if (a.lines.isNotEmpty()) scroll.animateScrollToItem(a.lines.size - 1) }
     var up by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { up = true }
     val dim by animateFloatAsState(if (up && a.shown) 0.4f else 0f, tween(200), label = "dim")
     Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = dim) }.pointerInput(Unit) { detectTapGestures { a.dismiss() } }.semantics { onClick(tr("Chiudi", "Close")) { a.dismiss(); true } }) {
-        AnimatedVisibility(up && a.shown, Modifier.align(Alignment.BottomCenter), enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it }, exit = slideOutVertically(tween(180)) { it }) {
+        AnimatedVisibility(up && a.shown, Modifier.align(Alignment.BottomCenter).statusBarsPadding(), enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it }, exit = slideOutVertically(tween(180)) { it }) {
             Surface(Modifier.widthIn(max = 600.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures { a.keepOpen() } }, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -225,7 +259,7 @@ class AssistActivity : ComponentActivity(), AssistUi {
                         Act(Icons.Outlined.Tune, tr("Impostazioni dell'assistente", "Assistant settings")) { a.openApp("assistant") }
                     }
                     if (!Ai.ready) NotReady(a) else {
-                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp), scroll, contentPadding = PaddingValues(top = 8.dp)) { items(a.lines.size) { i -> LineView(a.lines[i], i == a.lines.lastIndex) } }
+                        LazyColumn(Modifier.fillMaxWidth().weight(1f, false).heightIn(max = 380.dp), scroll, contentPadding = PaddingValues(top = 8.dp)) { items(a.lines.size) { i -> LineView(a.lines[i], i == a.lines.lastIndex) } }
                         val live = a.heard.ifEmpty { a.hint.ifEmpty { if (a.mode == AssistMode.LISTEN) tr("Ti ascolto", "Listening") else if (a.lines.isEmpty()) tr("Che cosa faccio?", "What should I do?") else "" } }
                         if (!busy && live.isNotEmpty()) Text(live, Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = if (a.lines.isEmpty() || a.heard.isNotEmpty()) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge, color = if (a.heard.isNotEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                         a.ask?.let { q -> Question(q) }

@@ -61,25 +61,32 @@ internal object Sounds {
 internal object Voice {
     private var tts: TextToSpeech? = null
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
+    /** Frase in lettura adesso, e frasi in coda di chi ha smesso di aspettarle. */
+    @Volatile private var now: String? = null; private val dropped: MutableSet<String> = ConcurrentHashMap.newKeySet()
     fun stop() { tts?.stop(); waiting.values.forEach { it.complete(true) } }
+    /** Chi aspettava è stato interrotto: le sue frasi tacciono, senza zittire quella di un'altra macro. */
+    private fun drop(ids: List<String>) { val mine = ids.filter { waiting.remove(it) != null }; if (mine.isEmpty()) return; dropped += mine; if (now in mine || waiting.isEmpty()) tts?.stop() }
     private suspend fun engine(): TextToSpeech = tts ?: Kit.ui {
         val ok = CompletableDeferred<Int>(); val t = TextToSpeech(ctx) { ok.complete(it) }
-        if (withTimeoutOrNull(10_000) { ok.await() } != TextToSpeech.SUCCESS) { t.shutdown(); fail(tr("Sintesi vocale non disponibile", "Text-to-speech is not available")) }
+        val r = try { withTimeoutOrNull(10_000) { ok.await() } } catch (e: CancellationException) { t.shutdown(); throw e }
+        if (r != TextToSpeech.SUCCESS) { t.shutdown(); fail(tr("Sintesi vocale non disponibile", "Text-to-speech is not available")) }
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String?) {}
-            override fun onDone(id: String?) { waiting.remove(id)?.complete(true) }
-            @Deprecated("API") override fun onError(id: String?) { waiting.remove(id)?.complete(false) }
-            override fun onStop(id: String?, i: Boolean) { waiting.remove(id)?.complete(true) }
+            private fun over(id: String?) { if (now == id) now = null; if (id != null) dropped -= id }
+            override fun onStart(id: String?) { now = id; if (id in dropped) t.stop() }
+            override fun onDone(id: String?) { over(id); waiting.remove(id)?.complete(true) }
+            @Deprecated("API") override fun onError(id: String?) { over(id); waiting.remove(id)?.complete(false) }
+            override fun onStop(id: String?, i: Boolean) { over(id); waiting.remove(id)?.complete(true) }
         }); tts = t; t
     }
     suspend fun speak(a: Args) {
         Kit.requireAudible(); val t = engine(); val text = a.required("text"); val lang = a["lang"].trim().let { if (it.isEmpty()) Locale.getDefault() else Locale.forLanguageTag(it) }
         if (t.setLanguage(lang) < TextToSpeech.LANG_AVAILABLE) fail(tr("Voce non installata per la lingua", "No voice installed for language") + " ${lang.displayLanguage}")
         t.setSpeechRate(a.num("speed", 1.0).coerceIn(0.1, 4.0).toFloat()); t.setPitch(a.num("pitch", 1.0).coerceIn(0.1, 2.0).toFloat()); t.setAudioAttributes(a.attrs(true))
-        val parts = text.chunked(TextToSpeech.getMaxSpeechInputLength() - 100); var last: CompletableDeferred<Boolean>? = null
-        parts.forEachIndexed { i, s -> val id = UUID.randomUUID().toString(); last = CompletableDeferred<Boolean>().also { waiting[id] = it }
+        val parts = text.chunked(TextToSpeech.getMaxSpeechInputLength() - 100); var last: CompletableDeferred<Boolean>? = null; val ids = ArrayList<String>()
+        parts.forEachIndexed { i, s -> val id = UUID.randomUUID().toString(); ids += id; last = CompletableDeferred<Boolean>().also { waiting[id] = it }
             if (t.speak(s, if (i == 0 && a.bool("flush")) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, Bundle.EMPTY, id) != TextToSpeech.SUCCESS) { waiting.remove(id); tts = null; t.shutdown(); fail(tr("La sintesi vocale non ha accettato il testo", "Text-to-speech rejected the text")) } }
-        if (a.bool("wait") && !last!!.await()) fail(tr("Lettura non riuscita", "Speech failed"))
+        // Annullare l'attesa (macro interrotta, finestra chiusa) non ferma da solo la voce.
+        if (a.bool("wait") && !try { last!!.await() } catch (e: CancellationException) { drop(ids); throw e }) fail(tr("Lettura non riuscita", "Speech failed"))
     }
 }
 

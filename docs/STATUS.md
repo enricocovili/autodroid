@@ -1,6 +1,6 @@
 # Test status
 
-Version 0.1.0, updated on 30/12/2026. All three phases of the [plan](PLAN.md) are written: **101 triggers, 136 actions, 68 constraints**. Wear OS was left out by choice.
+Version 0.1.0, updated on 30/12/2026. All three phases of the [plan](PLAN.md) are written: **101 triggers, 141 actions, 68 constraints**. Wear OS was left out by choice.
 "Written" does not mean "tested": each section below says what was really tried.
 
 Test phone: Xiaomi Mi MIX 2, LineageOS, Android 11 (API 30), **without root and without Shizuku**.
@@ -34,7 +34,7 @@ Pixel 10a, without root and without Shizuku, on 29/12/2026. A short test, with h
 
 ## Phase 3
 
-Written on 30/12/2026. The automatic tests run on the PC without failures. Tested on the Pixel 10a with Android 17 where stated.
+Written on 30/12/2026. 290 automatic tests run on the PC without failures. Tested on the Pixel 10a with Android 17 where stated.
 
 **Works on the phone**
 
@@ -79,8 +79,11 @@ Written on 30/12/2026, tested on the Pixel 10a with Android 17 and the real Clau
 - **Works on the phone:** torch on and off, event created on the right day ("next Thursday at 3 pm"), an SMS stopped at the confirmation and cancelled, agenda for today, opening from the default assistant entry point and from the widget, widget added from the app, torch button that follows the real state.
 - **Holding the line at the bottom:** the hold is recognised, and taps and the swipe to Home keep working. While Circle to Search is on, it takes the gesture; the final version, which opens when the finger is lifted, is still to be tried with Circle to Search off.
 - **Only on the PC, with a simulated service:** every tool builds a valid block, wrong values are refused, calls and messages always ask, every action asks after reading notifications or the calendar, missing permissions, errors, long conversations.
-- **To be tested:** requests spoken aloud (the tests used typed text and suggestions), real calls and messages, replies read aloud, the 4×1 and 1×1 sizes of the widget, Android versions before 12.
-- **Known limit:** the assistant can add events but not change or delete them.
+- **To be tested:** requests and answers spoken aloud (the tests used typed text and suggestions), real calls and messages, the 4×1 and 1×1 sizes of the widget, Android versions before 12.
+- **Added on 30/12/2026 and tried on the Pixel with typed requests:** the voice stops on a touch, Home, Back and when the notifications are pulled down; time left on a timer, cancelling one of two timers by name, cancelling the only one, resuming all; alarms turned off by time, by name and as "next"; events moved and deleted, single, one date of a series and a whole series.
+- **Confirmations by voice:** the question is read aloud, then the microphone opens. Only a clear yes ("yes", "I confirm", "confermo") goes ahead, any no cancels, anything else asks again, and the buttons keep working. On the phone the question was read and the microphone opened; the answers were typed, not spoken.
+- **Added but not tried on the phone:** the voice stopping with its macro, stopping, enabling or disabling macros, dismissing notifications, hanging up, stopping sounds.
+- **Known limits:** Android has no way to stop a running timer from another app, so AutoDroid presses the buttons of the Clock: those of its notification for the only timer or for all of them (needs notification access), those of its Timers screen for one of several (needs the accessibility service). Labels are recognised in English and Italian. The clock only turns off alarms due in the next 24 hours, for a repeating alarm it skips only the next ring, and it matches names letter by letter. Android reveals only the next alarm, so turning off a later one cannot be confirmed. In a repeating event a change applies only to that occurrence; right after a change the calendar may hide the other dates for a few seconds.
 
 ## Artificial intelligence and run history
 

@@ -46,8 +46,8 @@ Covered by other blocks: Home Assistant (states and events, over MQTT and HTTP),
 - **Web:** `http`, `webhook_reply`, `ntfy_send`, `mqtt_send`, `udp`, `open_url`, `ping`
 - **Messages:** `sms_send`, `email_smtp`, `email_compose`, `whatsapp`, `telegram_bot`, `share_text`
 - **Notifications:** `notify`, `notify_clear`, `notif_reply`, `notif_action`, `notif_dismiss`, `notif_list`, `toast`
-- **Phone:** `call`, `call_answer`, `call_reject`, `speakerphone`, `contact_find`, `calendar_add`, `calendar_read`
-- **Device:** `torch`, `vibrate`, `brightness`, `screen_timeout`, `auto_rotate`, `wallpaper`, `setting_system`, `keep_awake`, `alarm_set`, `timer_set`
+- **Phone:** `call`, `call_answer`, `call_reject`, `speakerphone`, `contact_find`, `calendar_add`, `calendar_read`, `calendar_edit`, `calendar_delete`
+- **Device:** `torch`, `vibrate`, `brightness`, `screen_timeout`, `auto_rotate`, `wallpaper`, `setting_system`, `keep_awake`, `alarm_set`, `alarm_dismiss`, `timer_set`, `timer_control`, `timer_read`
 - **Screen and gestures:** `global_key`, `tap`, `long_press`, `swipe`, `click_text`, `type_text`, `read_screen`, `find_text`, `screenshot`
 - **Audio:** `volume`, `ringer_mode`, `dnd`, `media_control`, `play_sound`, `sound_stop`, `speak`, `mic_mute`
 - **Apps:** `app_launch`, `app_info`, `intent_send`, `apps_list`

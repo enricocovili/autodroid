@@ -28,16 +28,34 @@ import org.autodroid.app.engine.Kit.sys
 internal fun calendarEvents(from: Long, to: Long): List<Map<String, Any?>> {
     val u = Cal.Instances.CONTENT_URI.buildUpon().also { ContentUris.appendId(it, from); ContentUris.appendId(it, to) }.build()
     val f = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-    val q = ctx.contentResolver.query(u, arrayOf(Cal.Instances.TITLE, Cal.Instances.DESCRIPTION, Cal.Instances.EVENT_LOCATION, Cal.Instances.BEGIN, Cal.Instances.END, Cal.Instances.ALL_DAY, Cal.Instances.AVAILABILITY, Cal.Instances.CALENDAR_DISPLAY_NAME), "${Cal.Instances.VISIBLE} = 1", null, Cal.Instances.BEGIN) ?: fail(tr("Calendario non leggibile", "Calendar not readable"))
+    val q = ctx.contentResolver.query(u, arrayOf(Cal.Instances.TITLE, Cal.Instances.DESCRIPTION, Cal.Instances.EVENT_LOCATION, Cal.Instances.BEGIN, Cal.Instances.END, Cal.Instances.ALL_DAY, Cal.Instances.AVAILABILITY, Cal.Instances.CALENDAR_DISPLAY_NAME, Cal.Instances.EVENT_ID, Cal.Instances.RRULE, Cal.Instances.RDATE, Cal.Instances.CALENDAR_ACCESS_LEVEL), "${Cal.Instances.VISIBLE} = 1", null, Cal.Instances.BEGIN) ?: fail(tr("Calendario non leggibile", "Calendar not readable"))
     return q.use { c -> buildList { while (c.moveToNext()) {
         val day = c.getInt(5) == 1
         // Gli eventi di un giorno intero sono salvati in UTC: si riportano alla mezzanotte locale.
         fun ms(i: Int) = c.getLong(i).let { if (day) Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDateTime().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() else it }
         val b = ms(3); val e = ms(4); if (e <= from || b >= to) continue
         fun s(t: Long) = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).format(f)
-        add(mapOf("title" to c.getString(0).orEmpty(), "description" to c.getString(1).orEmpty(), "location" to c.getString(2).orEmpty(), "start" to s(b), "end" to s(e), "start_time" to b / 1000.0, "end_time" to e / 1000.0, "all_day" to day, "busy" to (c.getInt(6) != Cal.Events.AVAILABILITY_FREE), "calendar" to c.getString(7).orEmpty()))
+        add(mapOf("title" to c.getString(0).orEmpty(), "description" to c.getString(1).orEmpty(), "location" to c.getString(2).orEmpty(), "start" to s(b), "end" to s(e), "start_time" to b / 1000.0, "end_time" to e / 1000.0, "all_day" to day, "busy" to (c.getInt(6) != Cal.Events.AVAILABILITY_FREE), "calendar" to c.getString(7).orEmpty(),
+            "id" to c.getLong(8).toString(), "repeats" to !(c.getString(9).isNullOrEmpty() && c.getString(10).isNullOrEmpty()), "editable" to (c.getInt(11) >= Cal.Calendars.CAL_ACCESS_CONTRIBUTOR)))
     } } }
 }
+
+/** L'evento [id] che inizia in quel momento, come lo riporta «Leggi eventi»; null se non c'è più. */
+internal fun calendarEvent(id: String, start: String): Map<String, Any?>? { val t = parseWhen(start).toInstant().toEpochMilli(); return calendarEvents(t - 1, t + 60_000).firstOrNull { it["id"] == id.trim() && (it["start_time"] as Double * 1000).toLong() in t until t + 60_000 } }
+
+private fun changeable(a: Args): Map<String, Any?> {
+    need(Need.CALENDAR); val e = calendarEvent(a.required("id"), a.required("start")) ?: fail(tr("Evento non trovato: usa id e inizio dati da «Leggi eventi del calendario»", "Event not found: use the id and start given by “Read calendar events”"))
+    if (e["editable"] != true) fail(tr("Questo calendario è di sola lettura", "This calendar is read-only")); return e
+}
+/** Cambia una sola volta di un evento che si ripete, lasciando le altre. */
+private fun exception(id: Long, begin: Long, v: ContentValues) {
+    v.put(Cal.Events.ORIGINAL_INSTANCE_TIME, begin)
+    ctx.contentResolver.insert(ContentUris.withAppendedId(Cal.Events.CONTENT_EXCEPTION_URI, id), v) ?: fail(tr("Il calendario ha rifiutato la modifica", "The calendar rejected the change"))
+}
+private fun changed(id: Long): List<Long> = ctx.contentResolver.query(Cal.Events.CONTENT_URI, arrayOf(Cal.Events._ID), "${Cal.Events.ORIGINAL_ID} = ?", arrayOf("$id"), null)?.use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }.orEmpty()
+private fun single(id: Long) = ctx.contentResolver.query(ContentUris.withAppendedId(Cal.Events.CONTENT_URI, id), arrayOf(Cal.Events.ORIGINAL_ID, Cal.Events.ORIGINAL_SYNC_ID), null, null, null)?.use { it.moveToFirst() && (!it.isNull(0) || !it.isNull(1)) } == true
+/** L'istante registrato dal calendario: gli eventi di un giorno intero sono in UTC. */
+private fun begin(e: Map<String, Any?>): Long { val t = (e["start_time"] as Double * 1000).toLong(); return if (e["all_day"] == true) Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() else t }
 
 @Suppress("DEPRECATION") @SuppressLint("MissingPermission")
 internal fun phoneActions() {
@@ -79,6 +97,35 @@ internal fun phoneActions() {
             if (a["reminder"].isNotBlank()) r.insert(Cal.Reminders.CONTENT_URI, ContentValues().apply { put(Cal.Reminders.EVENT_ID, id); put(Cal.Reminders.MINUTES, a.int("reminder")); put(Cal.Reminders.METHOD, Cal.Reminders.METHOD_ALERT) })
         }
     }
+    val which = arrayOf(text("id", "Evento (id da «Leggi eventi del calendario»)", "Event (id from “Read calendar events”)"), text("start", "Inizio attuale (start da «Leggi eventi del calendario»)", "Current start (start from “Read calendar events”)"))
+    action("calendar_edit", c, "Modifica evento del calendario", "Change calendar event", *which, text("title", "Nuovo titolo (vuoto = non cambiare)", "New title (empty = leave as is)"), text("to", "Nuovo inizio (vuoto = non cambiare)", "New start (empty = leave as is)"), numb("duration", "Nuova durata in minuti (vuoto = non cambiare)", "New duration in minutes (empty = leave as is)"),
+        text("location", "Nuovo luogo (vuoto = non cambiare)", "New location (empty = leave as is)"), multi("description", "Nuova descrizione (vuoto = non cambiare)", "New description (empty = leave as is)"), needs = setOf(Need.CALENDAR)) { a -> io {
+        val e = changeable(a); val id = (e["id"] as String).toLong(); val v = ContentValues()
+        for ((k, col) in listOf("title" to Cal.Events.TITLE, "location" to Cal.Events.EVENT_LOCATION, "description" to Cal.Events.DESCRIPTION)) if (a[k].isNotBlank()) v.put(col, a[k])
+        if (a["to"].isNotBlank() || a["duration"].isNotBlank()) {
+            val day = e["all_day"] == true; val old = ((e["end_time"] as Double - e["start_time"] as Double) / 60).toLong()
+            if (day && a["duration"].isNotBlank()) fail(tr("La durata di un evento di un giorno intero non si può cambiare qui", "The duration of an all-day event cannot be changed here"))
+            val st = if (a["to"].isBlank()) begin(e) else parseWhen(a["to"]).let { if (day) it.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() else it.toInstant().toEpochMilli() }
+            // In un giorno intero conta il numero di giorni: con il cambio dell'ora i minuti non tornano.
+            val min = if (day) Math.round(old / 1440.0).coerceAtLeast(1) * 1440 else if (a["duration"].isBlank()) old else a.num("duration").coerceAtLeast(0.0).toLong()
+            v.put(Cal.Events.DTSTART, st); v.put(Cal.Events.EVENT_TIMEZONE, if (day) "UTC" else ZoneId.systemDefault().id)
+            if (e["repeats"] == true) v.put(Cal.Events.DURATION, if (day) "P${min / 1440}D" else "PT${min * 60}S") else v.put(Cal.Events.DTEND, st + min * 60_000)
+        }
+        if (v.size() == 0) fail(tr("Nessuna modifica indicata", "No change given"))
+        if (e["repeats"] == true) exception(id, begin(e), v) else if (ctx.contentResolver.update(ContentUris.withAppendedId(Cal.Events.CONTENT_URI, id), v, null, null) == 0) fail(tr("Il calendario ha rifiutato la modifica", "The calendar rejected the change"))
+    } }
+    action("calendar_delete", c, "Elimina evento dal calendario", "Delete calendar event", *which, choice("scope", "Se si ripete", "If it repeats", "one|Solo questa volta|Only this time", "all|Tutte le volte|Every time"), needs = setOf(Need.CALENDAR)) { a -> io {
+        val e = changeable(a); val id = (e["id"] as String).toLong()
+        if (e["repeats"] == true && a["scope"] == "one") exception(id, begin(e), ContentValues().apply { put(Cal.Events.STATUS, Cal.Events.STATUS_CANCELED) })
+        // Una singola volta già modificata va segnata come annullata: eliminandola tornerebbe quella originale.
+        else if (single(id)) ctx.contentResolver.update(ContentUris.withAppendedId(Cal.Events.CONTENT_URI, id), ContentValues().apply { put(Cal.Events.STATUS, Cal.Events.STATUS_CANCELED) }, null, null)
+        else {
+            // Le volte già spostate o rinominate sono eventi a sé: senza eliminarle resterebbero nel calendario.
+            val moved = if (e["repeats"] == true) changed(id) else emptyList()
+            for (x in moved + id) if (ctx.contentResolver.delete(ContentUris.withAppendedId(Cal.Events.CONTENT_URI, x), null, null) == 0 && x == id) fail(tr("Il calendario non ha eliminato l'evento", "The calendar did not delete the event"))
+        }
+        if (calendarEvent(a["id"], a["start"]) != null) fail(tr("L'evento risulta ancora presente", "The event is still there"))
+    } }
     action("calendar_read", c, "Leggi eventi del calendario", "Read calendar events", text("start", "Da (now, 18:30, 2026-12-31 00:00)", "From (now, 18:30, 2026-12-31 00:00)", "now"), numb("hours", "Per quante ore", "For how many hours", "24"), text("filter", "Titolo contiene (vuoto = tutti)", "Title contains (empty = all)"), choice("give", "Risultato", "Result", "list|Elenco di eventi|List of events", "next|Solo il primo|First only", "text|Testo leggibile|Readable text"), variable(), needs = setOf(Need.CALENDAR)) { a ->
         need(Need.CALENDAR); val s = parseWhen(a["start"]).toInstant().toEpochMilli(); val h = a.num("hours", 24.0).coerceIn(0.1, 24.0 * 400)
         val l = io { calendarEvents(s, s + (h * 3_600_000).toLong()) }.filter { textMatch("contains", it["title"].show(), a["filter"]) }
