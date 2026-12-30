@@ -74,7 +74,7 @@ object Sources {
     private lateinit var app: Application
 
     /** Componenti esportati, abilitati solo finché una macro attiva li usa. */
-    private val components = mapOf("svc.SmsReceiver" to "sms", "svc.CallReceiver" to "call_", "svc.EntryShare" to "share", "svc.EntrySelection" to "text_selection", "svc.EntryLink" to "link", "svc.EntryNfc" to "nfc_tag", "svc.EntryAssist" to "assistant", "svc.PluginReceiver" to "plugin_event")
+    private val components = mapOf("svc.SmsReceiver" to "sms", "svc.CallReceiver" to "call_", "svc.EntryShare" to "share", "svc.EntrySelection" to "text_selection", "svc.EntryLink" to "link", "svc.EntryNfc" to "nfc_tag", "svc.PluginReceiver" to "plugin_event")
 
     fun start(c: Context) {
         app = c.applicationContext as Application
@@ -115,6 +115,8 @@ object Sources {
     private suspend fun sync() {
         val acts = active(); val used = acts.map { it.n.type }.toSet()
         for ((cls, type) in components) component(cls, used.any { if (type.endsWith("_")) it.startsWith(type) else it == type })
+        // Fino alla 0.1.0 era acceso solo con il trigger «assistente»: ora apre l'assistente vocale e deve restare disponibile.
+        component("svc.EntryAssist", true)
         val slots = Store.macros.value.flatMap { m -> m.triggers.filter { it.type == "tile" }.map { it.p["slot"] ?: "1" } }.toSet()
         for (i in 1..5) component("svc.Tile$i", "$i" in slots)
 
@@ -151,9 +153,9 @@ object Sources {
     fun matches(n: Node, d: Def, s: Scope, e: Event): Boolean = try { d.match?.invoke(Args(n, d, s), e) ?: true } catch (x: Exception) { Store.log("E", s.macro?.name ?: "", "${d.label}: ${x.message}"); false }
 
     /** Scatto mirato: raggiunge sia la macro con quel trigger sia le azioni "Attendi un trigger" in corso. */
-    fun fireNode(id: String, type: String, vars: Map<String, String> = emptyMap()) {
+    fun fireNode(id: String, type: String, vars: Map<String, String> = emptyMap(), blocked: () -> Unit = {}) {
         if (!Engine.active) return
-        Engine.emitTo(id, vars); Engine.events.tryEmit(Event(type, vars + ("trigger_id" to id)))
+        Engine.emitTo(id, vars, blocked); Engine.events.tryEmit(Event(type, vars + ("trigger_id" to id)))
     }
     /** Trigger attivi di un tipo, per widget, riquadri e scorciatoie. */
     fun find(id: String): Pair<Macro, Node>? = Store.macros.value.firstNotNullOfOrNull { m -> m.triggers.firstOrNull { it.id == id }?.let { m to it } }

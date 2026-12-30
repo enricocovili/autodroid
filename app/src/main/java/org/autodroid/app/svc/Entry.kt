@@ -10,18 +10,21 @@ import android.net.Uri
 import android.nfc.NdefMessage
 import android.nfc.NfcAdapter
 import android.nfc.Tag
+import android.os.Build
 import android.os.Bundle
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.util.SizeF
 import android.widget.RemoteViews
 import java.io.File
 import kotlinx.coroutines.*
 import org.autodroid.app.R
 import org.autodroid.app.core.*
 import org.autodroid.app.engine.*
+import org.autodroid.app.ui.AssistActivity
 
 /**
- * Punto d'ingresso invisibile. L'activity non è esportata: le altre app raggiungono solo gli alias (condivisione, testo, link, NFC, assistente),
+ * Punto d'ingresso invisibile. L'activity non è esportata: le altre app raggiungono solo gli alias (condivisione, testo, link, NFC),
  * ognuno abilitato soltanto se una macro attiva usa il trigger corrispondente. L'avvio diretto di un trigger non è possibile dagli alias.
  */
 class EntryActivity : Activity() {
@@ -40,7 +43,6 @@ class EntryActivity : Activity() {
                 val path = (u.host.orEmpty() + u.path.orEmpty()).trim('/')
                 Engine.emit(Event("link", u.queryParameterNames.take(50).associate { "link_param_" + magicKey(it) to u.getQueryParameter(it).orEmpty() } + mapOf("link_path" to path, "link_url" to u.toString()))) }
             "EntryNfc" -> nfc(i)
-            "EntryAssist" -> Engine.emit("assistant")
         }
     }
     @Suppress("DEPRECATION") private fun nfc(i: Intent) {
@@ -79,6 +81,31 @@ class TriggerWidget : AppWidgetProvider() {
             val pi = if (hit != null) PendingIntent.getBroadcast(c, wid, Intent(c, CmdReceiver::class.java).setAction(CmdReceiver.RUN).putExtra("id", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 else PendingIntent.getActivity(c, wid, Intent(c, WidgetConfig::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, wid).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             v.setOnClickPendingIntent(R.id.widget_root, pi); m.updateAppWidget(wid, v)
+        }
+    }
+}
+
+/** Widget dell'assistente: microfono, richiesta scritta e quattro scorciatoie. La torcia e gli impegni non passano dall'AI. */
+class AssistWidget : AppWidgetProvider() {
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = ids.forEach { draw(c, m, it) }
+    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = draw(c, m, id)
+    companion object {
+        fun refresh(c: Context) { AppWidgetManager.getInstance(c)?.let { m -> m.getAppWidgetIds(ComponentName(c, AssistWidget::class.java)).forEach { draw(c, m, it) } } }
+        private fun draw(c: Context, m: AppWidgetManager, id: Int) {
+            if (Build.VERSION.SDK_INT >= 31) return m.updateAppWidget(id, RemoteViews(mapOf(SizeF(40f, 40f) to view(c, R.layout.assist_mini), SizeF(170f, 40f) to view(c, R.layout.assist_bar), SizeF(210f, 105f) to view(c, R.layout.assist_full))))
+            val o = m.getAppWidgetOptions(id); val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250); val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+            m.updateAppWidget(id, view(c, if (w < 170) R.layout.assist_mini else if (h < 105 || w < 210) R.layout.assist_bar else R.layout.assist_full))
+        }
+        private fun view(c: Context, layout: Int) = RemoteViews(c.packageName, layout).apply {
+            fun open(v: Int, q: String) = setOnClickPendingIntent(v, PendingIntent.getActivity(c, 0, AssistActivity.intent(c, q), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            open(R.id.w_mic, ""); if (layout == R.layout.assist_mini) return@apply
+            open(R.id.w_ask, "type"); setTextViewText(R.id.w_ask, tr("Che cosa faccio?", "What should I do?")); if (layout == R.layout.assist_bar) return@apply
+            open(R.id.w_event, "event"); open(R.id.w_timer, "timer"); open(R.id.w_agenda, "agenda")
+            setOnClickPendingIntent(R.id.w_torch, PendingIntent.getBroadcast(c, 0, Intent(c, CmdReceiver::class.java).setAction(CmdReceiver.TORCH), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            for ((v, t) in listOf(R.id.w_torch_text to tr("Torcia", "Torch"), R.id.w_event_text to tr("Evento", "Event"), R.id.w_timer_text to "Timer", R.id.w_agenda_text to tr("Oggi", "Today"))) setTextViewText(v, t)
+            // Il launcher riusa le viste già disegnate: anche i colori da spenta vanno sempre indicati.
+            val on = Bridge.torchOn; val ink = c.getColor(if (on) R.color.w_on_mic else R.color.w_text)
+            setInt(R.id.w_torch, "setBackgroundResource", if (on) R.drawable.w_tile_on_bg else R.drawable.w_tile_bg); setInt(R.id.w_torch_icon, "setColorFilter", ink); setTextColor(R.id.w_torch_text, ink)
         }
     }
 }

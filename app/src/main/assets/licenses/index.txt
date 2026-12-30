@@ -1,0 +1,20 @@
+# name | author | licence | file | address
+AndroidX and Jetpack Compose | The Android Open Source Project | Apache License 2.0 | Apache-2.0.txt | https://github.com/androidx/androidx
+Material icons | Google LLC | Apache License 2.0 | Apache-2.0.txt | https://github.com/google/material-design-icons
+Kotlin, coroutines and serialization | JetBrains s.r.o. and contributors | Apache License 2.0 | Apache-2.0.txt | https://github.com/JetBrains/kotlin
+Shizuku API | RikkaW | MIT License | Shizuku-MIT.txt | https://github.com/RikkaApps/Shizuku-API
+Rhino | Mozilla and contributors, with parts by the V8 project authors and Raffaello Giulietti | Mozilla Public License 2.0, BSD-3-Clause, MIT | Rhino-MPL-2.0.txt | https://github.com/mozilla/rhino
+Tesseract4Android | Adaptech s.r.o., Robert Pösel, based on tess-two by Robert Theis | Apache License 2.0 | Apache-2.0.txt | https://github.com/adaptech-cz/Tesseract4Android
+Tesseract OCR | Google Inc. and contributors | Apache License 2.0 | Apache-2.0.txt | https://github.com/tesseract-ocr/tesseract
+Leptonica | Dan Bloomberg | BSD-2-Clause | Leptonica-BSD-2-Clause.txt | https://github.com/DanBloomberg/leptonica
+libpng | The PNG Reference Library Authors | PNG Reference Library License 2 | libpng-2.0.txt | https://github.com/pnggroup/libpng
+libjpeg | Independent JPEG Group | IJG License | libjpeg-IJG.txt | https://ijg.org
+libyuv, inside AndroidX CameraX | The LibYuv Project Authors | BSD-3-Clause | libyuv-BSD-3-Clause.txt | https://chromium.googlesource.com/libyuv/libyuv
+ZXing | ZXing authors | Apache License 2.0 | Apache-2.0.txt | https://github.com/zxing/zxing
+Guava, ListenableFuture and FailureAccess | The Guava Authors | Apache License 2.0 | Apache-2.0.txt | https://github.com/google/guava
+Dagger, AutoValue, Error Prone and J2ObjC annotations | Google LLC and the Dagger, AutoValue and Error Prone authors | Apache License 2.0 | Apache-2.0.txt | https://github.com/google/dagger
+Checker Framework qualifiers | The Checker Framework developers | MIT License | CheckerFramework-MIT.txt | https://github.com/typetools/checker-framework
+FindBugs JSR-305 annotations | The FindBugs project | Apache License 2.0 | Apache-2.0.txt | https://github.com/findbugsproject/findbugs
+Dependency Injection API (javax and jakarta) | The JSR-330 Expert Group and the Eclipse Foundation | Apache License 2.0 | Apache-2.0.txt | https://github.com/jakartaee/inject
+JSpecify and JetBrains annotations | The JSpecify Authors, JetBrains s.r.o. | Apache License 2.0 | Apache-2.0.txt | https://github.com/jspecify/jspecify
+Barlow typeface | The Barlow Project Authors | SIL Open Font License 1.1 | Barlow-OFL.txt | https://github.com/jpt/barlow

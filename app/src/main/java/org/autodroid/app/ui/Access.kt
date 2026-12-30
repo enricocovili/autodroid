@@ -77,7 +77,7 @@ fun needReason(n: Need) = when (n) {
     Need.HTTP -> tr("Per ricevere webhook dalla rete locale", "To receive webhooks from the local network"); Need.MQTT -> tr("Per ricevere e inviare messaggi MQTT", "To receive and send MQTT messages"); Need.SMTP -> tr("Per inviare email senza aprire altre app", "To send email without opening other apps")
 }
 
-private fun settingsIntents(c: Context, n: Need): List<Intent> = buildList {
+fun settingsIntents(c: Context, n: Need): List<Intent> = buildList {
     val key = ":settings:fragment_args_key"
     fun highlight(i: Intent, v: String) = i.putExtra(key, v).putExtra(":settings:show_fragment_args", Bundle().apply { putString(key, v) })
     if (n == Need.LISTENER && Build.VERSION.SDK_INT >= 30) add(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(c, NotifService::class.java).flattenToString()))

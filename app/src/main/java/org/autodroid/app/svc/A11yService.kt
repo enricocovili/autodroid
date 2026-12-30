@@ -14,13 +14,16 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import org.autodroid.app.core.*
 import org.autodroid.app.engine.*
 
 /** Le azioni usano [instance] direttamente. Gli eventi richiesti al sistema sono solo quelli dei trigger attivi. */
 class A11yService : AccessibilityService() {
     private val scope = MainScope()
-    override fun onServiceConnected() { instance = this; configure(); clipboard().addPrimaryClipChangedListener(clipChanged); Sources.poke() }
+    override fun onServiceConnected() { instance = this; configure(); clipboard().addPrimaryClipChangedListener(clipChanged); Sources.poke(); scope.launch { Store.settings.map { it["assist_handle"] == "true" }.distinctUntilChanged().collect { nav.show(it) } } }
+    private val nav by lazy { NavHold(this) }
+    override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); nav.show(Store.setting("assist_handle") == "true") }
     override fun onUnbind(i: Intent?): Boolean { close(); return super.onUnbind(i) }
     override fun onDestroy() { close(); super.onDestroy() }
     override fun onInterrupt() {}
@@ -29,7 +32,7 @@ class A11yService : AccessibilityService() {
         val w = windows.orEmpty().filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
         (w.firstOrNull { it.isActive } ?: w.firstOrNull { it.isFocused } ?: w.firstOrNull())?.root
     }.getOrNull()
-    private fun close() { if (instance !== this) return; instance = null; scope.cancel(); clipboard().removePrimaryClipChangedListener(clipChanged); unFinger(); Sources.poke() }
+    private fun close() { if (instance !== this) return; instance = null; nav.show(false); scope.cancel(); clipboard().removePrimaryClipChangedListener(clipChanged); unFinger(); Sources.poke() }
     private fun has(t: String) = live?.of(t)?.isNotEmpty() == true
 
     fun configure() {

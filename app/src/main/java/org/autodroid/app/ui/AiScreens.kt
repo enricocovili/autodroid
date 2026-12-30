@@ -35,7 +35,7 @@ import org.autodroid.app.engine.*
             else -> null
         }
     }) { get, set ->
-        item { Text(tr("Usato dai blocchi «Chiedi all'AI» e «Agente AI». AutoDroid invia solo il testo che indichi nel blocco, e solo quando la macro viene eseguita.", "Used by the “Ask the AI” and “AI agent” blocks. AutoDroid only sends the text you set in the block, and only when the macro runs."), Modifier.padding(bottom = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Text(tr("Usato dall'assistente vocale e dai blocchi «Chiedi all'AI» e «Agente AI». I blocchi inviano solo il testo che indichi, e solo quando la macro viene eseguita; l'assistente invia le tue richieste e ciò che gli chiedi di leggere.", "Used by the voice assistant and by the “Ask the AI” and “AI agent” blocks. Blocks only send the text you set, and only when the macro runs; the assistant sends your requests and what you ask it to read."), Modifier.padding(bottom = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { Labeled(tr("Servizio", "Service")) { SelectBox(tr("Servizio", "Service"), get("ai_provider"), listOf("" to tr("Nessuno", "None"), "claude" to tr("Claude (Anthropic, a consumo)", "Claude (Anthropic, pay as you go)"), "ollama" to tr("Modello sul tuo computer (Ollama)", "Model on your computer (Ollama)"))) { set("ai_provider", it); ok = null; bad = null } } }
         if (get("ai_provider") == "claude") {
             item { Plain("k", tr("Chiave API", "API key"), get("ai_api_key"), "sk-ant-…", secret = true, type = KeyboardType.Password) { set("ai_api_key", it) } }

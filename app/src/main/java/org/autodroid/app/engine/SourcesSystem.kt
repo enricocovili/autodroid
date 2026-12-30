@@ -25,7 +25,7 @@ private fun flagOn(c: Context, name: String) = Settings.Global.getInt(c.contentR
 /** Lo stato della torcia serve anche ad azioni e vincoli e non costa nulla: è l'unico ascoltatore sempre attivo. */
 fun watchTorch(c: Context) {
     val on = HashSet<String>()
-    val ch = OnChange<Boolean>(null) { _, v -> Engine.emit("torch", "state" to if (v) "on" else "off") }
+    val ch = OnChange<Boolean>(null) { _, v -> Engine.emit("torch", "state" to if (v) "on" else "off"); org.autodroid.app.svc.AssistWidget.refresh(c) }
     c.getSystemService(CameraManager::class.java).registerTorchCallback(object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(id: String, enabled: Boolean) {
             if (enabled) on += id else on -= id

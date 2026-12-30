@@ -52,11 +52,12 @@ class CmdReceiver : BroadcastReceiver() {
             BEACON -> { if (Beacons.onIntent == null) Sources.briefWake(c); MainService.ensure(c); work { Beacons.onIntent?.invoke(i) } }
             ROUND -> { Sources.briefWake(c); MainService.ensure(c); Rounds.ring(i.data?.schemeSpecificPart) }
             STOP_ALL -> { Engine.cancelAll(); Store.log("I", "", tr("Tutte le macro interrotte dalla notifica", "All macros stopped from the notification")) }
+            TORCH -> AssistDevice.toggleTorch()
             RUN -> i.getStringExtra("id")?.let { runTrigger(c, it) }
         }
     }
     companion object {
-        const val ALARM = "org.autodroid.ALARM"; const val STOP_ALL = "org.autodroid.STOP_ALL"; const val RUN = "org.autodroid.RUN"; const val BEACON = "org.autodroid.BEACON"; const val ROUND = "org.autodroid.ROUND"
+        const val ALARM = "org.autodroid.ALARM"; const val STOP_ALL = "org.autodroid.STOP_ALL"; const val RUN = "org.autodroid.RUN"; const val BEACON = "org.autodroid.BEACON"; const val ROUND = "org.autodroid.ROUND"; const val TORCH = "org.autodroid.TORCH"
     }
 }
 
@@ -65,7 +66,7 @@ fun runTrigger(c: Context, id: String, vars: Map<String, String> = emptyMap()) {
     val (m, n) = Sources.find(id) ?: return toast(c, tr("Questo trigger non esiste più", "This trigger no longer exists"))
     if (!Engine.active) return toast(c, tr("AutoDroid è in pausa", "AutoDroid is paused"))
     if (!m.enabled || !n.enabled) return toast(c, "${m.name}: ${tr("macro disattivata", "macro is disabled")}")
-    Sources.fireNode(id, n.type, vars)
+    Sources.fireNode(id, n.type, vars) { toast(c, "${m.name}: ${tr("non parte, i suoi vincoli non sono soddisfatti", "not started, its constraints are not met")}") }
 }
 fun toast(c: Context, s: String) { android.os.Handler(android.os.Looper.getMainLooper()).post { Toast.makeText(c.applicationContext, s, Toast.LENGTH_SHORT).show() } }
 

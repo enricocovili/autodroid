@@ -93,4 +93,4 @@ object AiSpec {
 }
 
 /** Cosa accetta un servizio AI: le due forme supportate condividono schema dei dati e strumenti. */
-class AiTool(val name: String, val desc: String, val schema: JsonObject)
+class AiTool(val name: String, val desc: String, val schema: JsonObject, /** Falso quando i parametri facoltativi sono tanti: allora i valori si controllano qui, non nel servizio. */ val strict: Boolean = true)

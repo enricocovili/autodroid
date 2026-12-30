@@ -1,0 +1,16 @@
+<!-- Colori dei widget: gli stessi dell'app. Il launcher sceglie da solo la versione chiara o scura. -->
+<resources>
+    <color name="w_bg">#1B3B30</color>
+    <color name="w_text">#F4F7F4</color>
+    <color name="w_soft">#B9CCC1</color>
+    <color name="w_tile">#2A4E41</color>
+    <color name="w_mic">#F2C14E</color>
+    <color name="w_on_mic">#2B2000</color>
+    <string name="assist_widget_name">Assistant</string>
+    <string name="assist_widget_desc">Speak and AutoDroid does it, with quick buttons for torch, events, timers and today\'s agenda.</string>
+    <string name="w_ask">What should I do?</string>
+    <string name="w_torch">Torch</string>
+    <string name="w_event">Event</string>
+    <string name="w_timer">Timer</string>
+    <string name="w_agenda">Today</string>
+</resources>

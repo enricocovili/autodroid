@@ -52,11 +52,11 @@ object Engine {
     }
 
     /** Scatto mirato (allarmi, webhook, widget…): solo il trigger con quell'id. */
-    fun emitTo(nodeId: String, vars: Map<String, String> = emptyMap()) {
+    fun emitTo(nodeId: String, vars: Map<String, String> = emptyMap(), /** Chiamato se la macro non parte per i suoi vincoli. */ blocked: () -> Unit = {}) {
         if (!active) return
         val m = Store.macros.value.firstOrNull { m -> m.enabled && m.triggers.any { it.id == nodeId } } ?: return
         val n = m.triggers.first { it.id == nodeId }; if (!n.enabled) return
-        queue.trySend { fire(m, listOf(n), Event(n.type, vars)) }
+        queue.trySend { fire(m, listOf(n), Event(n.type, vars), blocked) }
     }
 
     private fun dispatch(e: Event) {
@@ -68,11 +68,11 @@ object Engine {
     }
 
     /** Avvia la macro per il primo dei trigger [hits] con i vincoli soddisfatti. */
-    private fun fire(m: Macro, hits: List<Node>, e: Event) {
+    private fun fire(m: Macro, hits: List<Node>, e: Event, blocked: () -> Unit = {}) {
         if (hits.isEmpty()) return
         val gate = gates.getOrPut(m.id) { Mutex() }
         // UNDISPATCHED: il posto nella fila si prende qui, nell'ordine di arrivo; yield sposta poi il lavoro su un altro thread.
-        bg.launch(start = CoroutineStart.UNDISPATCHED) { gate.withLock { yield(); working { for (n in hits) if (tryFire(m, n, e)) break } } }
+        bg.launch(start = CoroutineStart.UNDISPATCHED) { gate.withLock { yield(); working { if (hits.none { tryFire(m, it, e) }) blocked() } } }
     }
 
     private suspend fun tryFire(m: Macro, n: Node, e: Event): Boolean {

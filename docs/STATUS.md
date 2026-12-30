@@ -70,7 +70,17 @@ Written on 30/12/2026. The automatic tests run on the PC without failures. Teste
 
 **Code review:** two independent reviews found 19 defects, none critical, all fixed. The most important ones: a restarted macro failed to record again; short server errors could skip an email for good; a password typed in "Ask for text" could reach an AI agent; a beacon in range kept the phone awake; a complete recording could be deleted if Android refused to publish it.
 
-**Before a public release:** the licence notices in [NOTICE](../NOTICE) must also be readable inside the app or next to the APK. The free Open-Meteo service is for non-commercial use only.
+**Licences:** full texts and authors are in the app (Settings > Open source licences) and in [NOTICE](../NOTICE). The free Open-Meteo service is for non-commercial use only.
+
+## Voice assistant and widget
+
+Written on 30/12/2026, tested on the Pixel 10a with Android 17 and the real Claude Haiku 5.5.
+
+- **Works on the phone:** torch on and off, event created on the right day ("next Thursday at 3 pm"), an SMS stopped at the confirmation and cancelled, agenda for today, opening from the default assistant entry point and from the widget, widget added from the app, torch button that follows the real state.
+- **Holding the line at the bottom:** the hold is recognised, and taps and the swipe to Home keep working. While Circle to Search is on, it takes the gesture; the final version, which opens when the finger is lifted, is still to be tried with Circle to Search off.
+- **Only on the PC, with a simulated service:** every tool builds a valid block, wrong values are refused, calls and messages always ask, every action asks after reading notifications or the calendar, missing permissions, errors, long conversations.
+- **To be tested:** requests spoken aloud (the tests used typed text and suggestions), real calls and messages, replies read aloud, the 4×1 and 1×1 sizes of the widget, Android versions before 12.
+- **Known limit:** the assistant can add events but not change or delete them.
 
 ## Artificial intelligence and run history
 

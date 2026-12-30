@@ -1,27 +1,65 @@
 AutoDroid
-=========
+Copyright (c) 2026 AutoDroid contributors
+Released under the MIT licence, see LICENSE.
 
-Lettura del testo nelle immagini
---------------------------------
-Tesseract4Android 4.9.0 — https://github.com/adaptech-cz/Tesseract4Android
-  Copyright 2019 Adaptech s.r.o., Robert Pösel — Apache License, Version 2.0
-Comprende:
-  Tesseract OCR — https://github.com/tesseract-ocr/tesseract — Apache License, Version 2.0
-  Leptonica — Copyright (C) 2001-2020 Leptonica. All rights reserved. — licenza BSD a 2 clausole
-    https://raw.githubusercontent.com/DanBloomberg/leptonica/master/leptonica-license.txt
-  libpng — Copyright (c) 1995-2026 The PNG Reference Library Authors.
-    PNG Reference Library License version 2
-    https://raw.githubusercontent.com/pnggroup/libpng/libpng16/LICENSE
-  libjpeg — this software is based in part on the work of the Independent JPEG Group.
-I dati delle lingue non sono inclusi: li scarica l'utente da
-  https://github.com/tesseract-ocr/tessdata_fast — Apache License, Version 2.0
+Full licence texts: app/src/main/assets/licenses, also readable in the app
+under Settings > Open source licences.
 
-Codici QR
----------
-ZXing core 3.6.0 — https://github.com/zxing/zxing — Apache License, Version 2.0
 
-Meteo
------
-Dati di Open-Meteo.com (https://open-meteo.com), con licenza CC BY 4.0
-(https://creativecommons.org/licenses/by/4.0/). Il servizio gratuito è riservato agli usi
-non commerciali.
+Libraries included in the app
+-----------------------------
+AndroidX, Jetpack Compose, CameraX       The Android Open Source Project   Apache-2.0
+  CameraX includes libyuv                The LibYuv Project Authors        BSD-3-Clause
+Material icons                           Google LLC                        Apache-2.0
+Kotlin, kotlinx.coroutines,
+  kotlinx.serialization                  JetBrains s.r.o., contributors    Apache-2.0
+Shizuku API 13.1.5                       Copyright (c) 2021 RikkaW         MIT
+Rhino 1.7.15.1, unmodified               Mozilla and contributors          MPL-2.0
+  Source: https://github.com/mozilla/rhino/tree/Rhino1_7_15_1_Release
+  Contains code by the V8 project authors (BSD-3-Clause) and by
+  Raffaello Giulietti (MIT); see Rhino-MPL-2.0.txt.
+Tesseract4Android 4.9.0                  Copyright 2019 Adaptech s.r.o.,
+                                         Robert Poesel                     Apache-2.0
+  Based on tess-two                      Robert Theis                      Apache-2.0
+  Tesseract OCR                          Google Inc., contributors         Apache-2.0
+  Leptonica 1.85.0                       Copyright (C) 2001-2020 Leptonica BSD-2-Clause
+  libpng 1.6.48                          The PNG Reference Library Authors libpng-2.0
+  libjpeg 9f                             Independent JPEG Group            IJG
+    This software is based in part on the work of the Independent JPEG Group.
+ZXing core 3.6.0                         ZXing authors                     Apache-2.0
+Guava, FailureAccess, ListenableFuture   The Guava Authors                 Apache-2.0
+Dagger                                   The Dagger Authors                Apache-2.0
+AutoValue, Error Prone and J2ObjC
+  annotations                            Google LLC, contributors          Apache-2.0
+Checker Framework qualifiers 3.43.0      The Checker Framework developers  MIT
+FindBugs JSR-305 annotations             The FindBugs project              Apache-2.0
+javax.inject                             The JSR-330 Expert Group          Apache-2.0
+Jakarta Dependency Injection 2.0.1       Eclipse Foundation, contributors  Apache-2.0
+JSpecify                                 The JSpecify Authors              Apache-2.0
+JetBrains annotations                    JetBrains s.r.o.                  Apache-2.0
+
+Typeface
+  Barlow, Copyright 2017 The Barlow Project Authors
+  (https://github.com/jpt/barlow), SIL Open Font License 1.1
+
+
+Downloaded by the user, not included
+------------------------------------
+OCR language data, https://github.com/tesseract-ocr/tessdata_fast, Apache-2.0
+
+Online service
+--------------
+Weather data by Open-Meteo.com (https://open-meteo.com), CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). The free service is for
+non-commercial use only.
+
+
+Only in the repository, not in the app
+--------------------------------------
+Gradle wrapper (gradlew, gradle/wrapper), Copyright the original authors, Apache-2.0
+JUnit 4.13.2 (EPL-1.0) and Hamcrest 1.3 (BSD-3-Clause) are downloaded to run the tests.
+
+
+Trademarks
+----------
+All names belong to their respective owners.

@@ -6,6 +6,6 @@
     android:gravity="center"
     android:orientation="vertical"
     android:padding="6dp">
-    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null" android:src="@drawable/ic_stat" />
-    <TextView android:id="@+id/widget_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="AutoDroid" android:textColor="#FFFFFF" android:textSize="11sp" />
+    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null" android:src="@drawable/ic_stat" android:tint="@color/w_mic" />
+    <TextView android:id="@+id/widget_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="AutoDroid" android:fontFamily="@font/barlow_medium" android:textColor="@color/w_text" android:textSize="12sp" />
 </LinearLayout>

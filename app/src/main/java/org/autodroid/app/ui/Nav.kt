@@ -30,6 +30,9 @@ import org.autodroid.app.core.*
     @Serializable data object Smtp : Route
     @Serializable data object Services : Route
     @Serializable data object Ai : Route
+    @Serializable data object Assistant : Route
+    @Serializable data object Licences : Route
+    @Serializable data class Licence(val name: String, val file: String, val url: String) : Route
     @Serializable data object Imap : Route
     @Serializable data object Hue : Route
     @Serializable data object Language : Route

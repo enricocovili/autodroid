@@ -64,7 +64,7 @@ class AiChat(private val cfg: AiConfig, private val system: String, private val 
         val body = if (claude) buildJsonObject {
             put("model", cfg.model); put("max_tokens", 16000); put("system", system); put("messages", JsonArray(messages))
             putJsonObject("output_config") { put("effort", effort); schema?.let { putJsonObject("format") { put("type", "json_schema"); put("schema", it) } } }
-            if (tools.isNotEmpty()) putJsonArray("tools") { for (t in tools) addJsonObject { put("name", t.name); put("description", t.desc); put("strict", true); put("input_schema", t.schema) } }
+            if (tools.isNotEmpty()) putJsonArray("tools") { for (t in tools) addJsonObject { put("name", t.name); put("description", t.desc); if (t.strict) put("strict", true); put("input_schema", t.schema) } }
             if (fallback) put("fallbacks", "default")
         } else buildJsonObject {
             put("model", cfg.model); put("stream", false)

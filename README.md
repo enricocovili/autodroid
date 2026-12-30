@@ -1,67 +1,83 @@
 # AutoDroid
 
-Automazione per Android, libera e senza pubblicità né telemetria. Una macro unisce **trigger** (cosa la avvia), **vincoli** (quando può partire) e **azioni** (cosa fa il telefono).
+English · [Italiano](README.it.md)
 
-- 101 trigger, 136 azioni, 68 vincoli, con cicli, condizioni, variabili, JavaScript e testo magico
-- Webhook in arrivo sulla rete locale o da Internet tramite ntfy, richieste HTTP, MQTT, email SMTP
-- Lettura delle notifiche, WhatsApp, SMS, controllo dello schermo tramite accessibilità
-- Intelligenza artificiale facoltativa, con Claude o un modello sul proprio computer (Ollama): dati strutturati, agente con strumenti scelti da te, approvazione prima di agire
-- Storico delle esecuzioni con i dati ricevuti e prodotti da ogni blocco, e ripetizione con gli stessi dati
-- Foto, video e registrazioni audio, lettura del testo nelle immagini, codici QR, traduzione e trascrizione
-- Finestre personalizzate (scene) con il loro editor
-- Email in arrivo, meteo, Philips Hue, beacon Bluetooth, Android Auto, plugin di Tasker e Locale
-- Shizuku o root facoltativi per ciò che Android vieta alle app normali
-- Italiano e inglese, tema chiaro e scuro, Android 10 o successivo
+Free automation for Android, with no ads and no telemetry. A macro joins **triggers** (what starts it), **constraints** (when it may run) and **actions** (what the phone does).
 
-Progetto in sviluppo: [cosa è stato provato davvero](docs/STATUS.md) · [piano delle funzionalità](docs/PLAN.md)
+- 101 triggers, 136 actions and 68 constraints, with loops, conditions, variables, JavaScript and magic text
+- Optional **voice assistant**: speak and the phone does it (events, torch, timers, calls, messages, apps, your own macros). Open it from the widget, by holding the line at the bottom of the screen, or as Android's default assistant
+- Incoming webhooks on the local network or from the Internet through ntfy, HTTP requests, MQTT, SMTP email
+- Notifications, WhatsApp, SMS, and screen control through accessibility
+- Optional AI, with Claude or a model on your own computer (Ollama): structured data, an agent limited to the tools you give it, approval before acting
+- Run history with the data each block received and produced, and replay with the same data
+- Photos, video and audio recording, text recognition in images, QR codes, translation and transcription
+- Custom windows (scenes) with their own editor
+- Incoming email, weather, Philips Hue, Bluetooth beacons, Android Auto, Tasker and Locale plugins
+- Optional Shizuku or root for what Android denies to normal apps
+- English and Italian, light and dark theme, Android 10 or later
 
-## Compilare
+The project is under development: [what has really been tested](docs/STATUS.md) · [feature plan](docs/PLAN.md). Comments in the code are in Italian.
 
-Servono JDK 21 e l'SDK Android 37. `build.sh` li cerca in `.toolchain/jdk` e `.toolchain/sdk`, così nulla finisce nella cartella home.
+## Build
+
+You need JDK 21 and the Android 37 SDK. `build.sh` looks for them in `.toolchain/jdk` and `.toolchain/sdk`, so nothing ends up in your home folder.
 
 ```sh
 ./build.sh :app:testDebugUnitTest :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Sicurezza
+## Voice assistant
 
-- Le macro importate restano disattivate finché non le attivi, e prima vedi quelle che inviano dati o eseguono codice.
-- Le esportazioni non contengono credenziali.
-- Il server webhook è spento all'inizio e richiede un token. Non è cifrato: usalo solo su reti fidate.
-- Root è spento all'inizio.
-- L'AI riceve solo il testo indicato nel blocco. Un agente può usare solo gli strumenti che gli metti dentro e riempire solo i valori `{ai=…}`; di norma chiede conferma.
-- Traduzione e trascrizione inviano il testo o l'audio al server che scegli tu, o al servizio AI configurato. La lettura del testo nelle immagini avviene sul telefono.
-- Il meteo invia a Open-Meteo la posizione arrotondata a circa 1 km.
-- Le registrazioni mostrano sempre una notifica e hanno una durata massima.
-- Le impostazioni dei plugin possono contenere password, quindi non entrano nelle esportazioni.
-- Lo storico delle esecuzioni può contenere messaggi: resta sul telefono, non entra nelle esportazioni e si può spegnere.
+1. In Settings > Artificial intelligence, connect Claude with your own API key, or an Ollama server.
+2. In Settings > Voice assistant, add the widget or turn on "Hold the line at the bottom".
+3. Holding the line needs gesture navigation and AutoDroid's accessibility service. On phones with Circle to Search, turn off "Hold handle to search" in Android settings, because it uses the same gesture.
 
-## Struttura
+Wi-Fi, Bluetooth, mobile data and airplane mode can be switched directly only with Shizuku or root. Otherwise the assistant opens the right system screen.
 
-| Cartella | Contenuto |
+## Security and privacy
+
+- Imported macros stay off until you turn them on, and you first see which ones send data or run code.
+- Exports contain no credentials.
+- The webhook server is off at first and requires a token. It is not encrypted: use it only on networks you trust.
+- Root is off at first.
+- AI blocks only send the text you set. An agent can only use the tools you put inside it and fill in only the `{ai=…}` values, and normally asks for confirmation.
+- The voice assistant sends your request, and what you ask it to read, to the AI service you chose. Calls and messages only go out after you confirm. After it has read notifications or the calendar, it asks before every action, because that text may have been written by someone else.
+- Speech is recognised on the phone when the language is downloaded, otherwise by Android's default speech recognition.
+- Translation and transcription send the text or audio to the server you choose, or to the AI service. Text recognition in images runs on the phone.
+- Weather sends Open-Meteo your location rounded to about 1 km.
+- Recordings always show a notification and have a maximum duration.
+- Plugin settings may contain passwords, so they are left out of exports.
+- The run history may contain messages: it stays on the phone, is left out of exports and can be turned off.
+
+## Structure
+
+| Folder | Content |
 |---|---|
-| `core/` | Modello, salvataggio, espressioni, testo magico, importazione |
-| `engine/` | Motore, cataloghi di trigger, azioni e vincoli, ascoltatori, client e server di rete senza librerie esterne |
-| `svc/` | Servizi Android, widget, riquadri rapidi |
-| `ui/` | Interfaccia Compose |
+| `core/` | Model, storage, expressions, magic text, import, assistant tools |
+| `engine/` | Engine, catalogues of triggers, actions and constraints, listeners, network clients and server without external libraries |
+| `svc/` | Android services, widgets, quick tiles |
+| `ui/` | Compose interface |
 
-Per aggiungere un blocco basta una voce nel catalogo: modulo, riepilogo e permessi si generano da lì.
+Adding a block takes one entry in the catalogue: its form, summary and permissions are generated from there.
 
-## Licenza
+## Licence and credits
 
-[MIT](LICENSE). I componenti inclusi mantengono la propria:
+AutoDroid is released under the [MIT licence](LICENSE). The components it includes keep their own:
 
-| Componente | Licenza |
+| Component | Licence |
 |---|---|
-| AndroidX, Jetpack Compose, librerie Kotlin | Apache 2.0 |
-| Shizuku API | MIT |
-| Rhino (JavaScript) | MPL 2.0 |
+| AndroidX, Jetpack Compose, Material icons, Kotlin libraries | Apache 2.0 |
 | Tesseract4Android, Tesseract OCR | Apache 2.0 |
-| Leptonica | BSD, 2 clausole |
+| ZXing core, Guava, Dagger, annotation libraries | Apache 2.0 |
+| Rhino (JavaScript) | MPL 2.0, with parts under BSD-3-Clause and MIT |
+| Shizuku API, Checker Framework qualifiers | MIT |
+| Leptonica | BSD-2-Clause |
+| libyuv (inside CameraX) | BSD-3-Clause |
 | libpng | PNG Reference Library License 2 |
-| libjpeg | Licenza IJG |
-| ZXing core | Apache 2.0 |
-| Font Barlow | SIL OFL 1.1 |
+| libjpeg | IJG |
+| Barlow typeface | SIL OFL 1.1 |
 
-Avvisi e attribuzioni: [NOTICE](NOTICE).
+Authors and notices are in [NOTICE](NOTICE), full texts in [app/src/main/assets/licenses](app/src/main/assets/licenses) and in the app under Settings > Open source licences.
+
+Weather data by [Open-Meteo.com](https://open-meteo.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its free service is for non-commercial use only.

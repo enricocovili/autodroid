@@ -1,1 +1,1 @@
-<resources><string name="a11y_desc">Usato solo dalle tue macro: rileva l’app in primo piano, legge o tocca lo schermo e preme i tasti di sistema. Nulla lascia il dispositivo se non lo invia una macro.</string></resources>
+<resources><string name="a11y_desc">Usato solo dalle tue macro: rileva l’app in primo piano, legge o tocca lo schermo e preme i tasti di sistema. Nulla lascia il dispositivo se non lo invia una macro. Se lo attivi, apre anche l\'assistente vocale quando tieni premuta la linea in basso.</string></resources>

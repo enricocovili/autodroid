@@ -1,0 +1,9 @@
+<resources>
+    <string name="assist_widget_name">Assistente</string>
+    <string name="assist_widget_desc">Parla e AutoDroid esegue, con pulsanti rapidi per torcia, appuntamenti, timer e impegni di oggi.</string>
+    <string name="w_ask">Che cosa faccio?</string>
+    <string name="w_torch">Torcia</string>
+    <string name="w_event">Evento</string>
+    <string name="w_timer">Timer</string>
+    <string name="w_agenda">Oggi</string>
+</resources>
