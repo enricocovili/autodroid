@@ -1,8 +1,13 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
+
+// La chiave di firma sta solo sul computer di chi pubblica (cartella signing, fuori da git). Senza, si usa quella di debug.
+val signing = rootProject.file("signing/keystore.properties").takeIf { it.exists() }?.let { f -> Properties().apply { f.inputStream().use(::load) } }
 
 android {
     namespace = "org.autodroid.app"
@@ -14,12 +19,15 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    if (signing != null) signingConfigs.create("own") {
+        storeFile = rootProject.file("signing/release.keystore"); storePassword = signing.getProperty("password")
+        keyAlias = signing.getProperty("alias"); keyPassword = signing.getProperty("password")
+    }
+    // Stessa chiave per debug e release: così una versione si installa sopra l'altra senza perdere i dati.
+    val key = signingConfigs.getByName(if (signing != null) "own" else "debug")
     buildTypes {
-        release {
-            isMinifyEnabled = false
-            // Firma di debug finché non viene configurato un keystore proprio.
-            signingConfig = signingConfigs.getByName("debug")
-        }
+        debug { signingConfig = key }
+        release { isMinifyEnabled = false; signingConfig = key }
     }
     buildFeatures { compose = true; aidl = true; buildConfig = true }
     compileOptions {
