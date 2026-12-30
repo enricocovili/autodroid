@@ -64,11 +64,11 @@ internal class Cam private constructor(private val provider: ProcessCameraProvid
         private fun resolution(size: String) = when (size) { "medium" -> Size(2048, 1536); "small" -> Size(1280, 960); else -> null }
             .let { s -> ResolutionSelector.Builder().setResolutionStrategy(if (s == null) ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY else ResolutionStrategy(s, ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build() }
 
-        /** Scatta e salva; ritorna l'indirizzo. Da chiamare solo mentre l'app è visibile. */
+        /** Scatta e salva; ritorna l'indirizzo. Da chiamare solo mentre l'app è visibile o il servizio di accessibilità è attivo a schermo acceso. */
         suspend fun photo(s: Snap): String {
             val ic = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).setJpegQuality(s.quality).setResolutionSelector(resolution(s.size))
                 .setFlashMode(when (s.flash) { "on" -> ImageCapture.FLASH_MODE_ON; "off" -> ImageCapture.FLASH_MODE_OFF; else -> ImageCapture.FLASH_MODE_AUTO }).build()
-            val cam = open(ic, s.front); val click = MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) }
+            val cam = open(ic, s.front); val click = if (s.quiet) null else MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) }
             try {
                 cam.ready(); if (s.flash == "on" && !cam.hasFlash) s.note = tr("la fotocamera scelta non ha il flash", "the chosen camera has no flash")
                 settle(800, screenRotation()) { ic.targetRotation = it }
@@ -79,11 +79,11 @@ internal class Cam private constructor(private val provider: ProcessCameraProvid
                     io { Saved.publish(u) }
                 } catch (e: Throwable) { withContext(NonCancellable) { io { Saved.drop(u) } }; throw e }
                 return u.toString()
-            } finally { cam.close(); Engine.bg.launch { delay(1_000); click.release() } }
+            } finally { cam.close(); if (click != null) Engine.bg.launch { delay(1_000); click.release() } }
         }
-        private suspend fun take(ic: ImageCapture, out: java.io.OutputStream, click: MediaActionSound) = suspendCancellableCoroutine<Unit> { k ->
+        private suspend fun take(ic: ImageCapture, out: java.io.OutputStream, click: MediaActionSound?) = suspendCancellableCoroutine<Unit> { k ->
             ic.takePicture(ImageCapture.OutputFileOptions.Builder(out).build(), ctx.mainExecutor, object : ImageCapture.OnImageSavedCallback {
-                override fun onCaptureStarted() { click.play(MediaActionSound.SHUTTER_CLICK) }
+                override fun onCaptureStarted() { click?.play(MediaActionSound.SHUTTER_CLICK) }
                 override fun onImageSaved(r: ImageCapture.OutputFileResults) { if (k.isActive) k.resume(Unit) }
                 override fun onError(e: ImageCaptureException) { if (k.isActive) k.resumeWithException(ActionError(when (e.imageCaptureError) {
                     ImageCapture.ERROR_FILE_IO -> if (runCatching { CaptureRules.photoFits(Saved.free()) }.getOrDefault(true)) tr("Impossibile salvare il file", "Cannot save the file") else CaptureRules.full()

@@ -24,6 +24,7 @@ import org.autodroid.app.engine.Kit.need
 import org.autodroid.app.engine.Kit.save
 import org.autodroid.app.engine.Kit.sys
 import org.autodroid.app.engine.Kit.warn
+import org.autodroid.app.svc.A11yService
 import org.autodroid.app.svc.CaptureService
 import org.autodroid.app.ui.CaptureActivity
 
@@ -94,12 +95,22 @@ private suspend fun show(r: CaptureRequest) {
 }
 private suspend fun closeScreen(r: CaptureRequest) = withContext(NonCancellable + Dispatchers.Main) { r.close() }
 
+/**
+ * Il servizio di accessibilità è collegato dal sistema, che a schermo acceso gli concede la fotocamera anche dallo sfondo.
+ * Così sopra la schermata di blocco non si apre nulla: una finestra farebbe chiudere l'inserimento del PIN.
+ */
+private fun windowless() = A11yService.instance != null && Kit.interactive()
+
 private suspend fun photo(a: Args): String {
-    need(Need.CAMERA); val s = Snap(a["camera"] == "front", a["flash"], a["size"], a.int("quality", 90).coerceIn(1, 100)); requireCamera(s.front)
+    need(Need.CAMERA); val s = Snap(a["camera"] == "front", a["flash"], a["size"], a.int("quality", 90).coerceIn(1, 100), a.bool("quiet")); requireCamera(s.front)
     if (!CaptureRules.photoFits(Saved.free())) fail(CaptureRules.full())
     return Captures.camera.withLock {
         if (Captures.current?.kind == Medium.VIDEO) Captures.settled()
         if (Captures.current?.kind == Medium.VIDEO) fail(CaptureRules.busyVideo())
+        if (s.quiet) {
+            if (windowless()) return@withLock Kit.ui { withTimeoutOrNull(40_000) { Cam.photo(s) } ?: fail(CaptureRules.cameraError(null)) }.also { s.note?.let { a.warn(it) } }
+            a.warn(tr("scattata aprendo una finestra: senza finestra servono lo schermo acceso e il servizio di accessibilità", "taken by opening a window: going without one needs the screen on and the accessibility service"))
+        }
         Captures.showing(s) { try { show(s); (withTimeoutOrNull(40_000) { s.result.await() } ?: fail(CaptureRules.cameraError(null))).also { s.note?.let { a.warn(it) } } } finally { s.result.cancel(); closeScreen(s) } }
     }
 }
@@ -146,7 +157,7 @@ internal fun captureActions() {
     val file = variable("var", "Indirizzo del file nella variabile (leggibile a registrazione finita)", "File address to variable (readable once the recording has ended)")
     action("photo_take", c, "Scatta foto", "Take photo", camera(), choice("flash", "Flash", "Flash", "auto|Automatico|Automatic", "on|Sempre|Always on", "off|Mai|Off"),
         choice("size", "Dimensione", "Size", "max|Massima|Largest", "medium|Media (circa 3 megapixel)|Medium (about 3 megapixels)", "small|Piccola (circa 1 megapixel)|Small (about 1 megapixel)"), numb("quality", "Qualità JPEG (%)", "JPEG quality (%)", "90"),
-        variable("var", "Indirizzo dell'immagine nella variabile", "Picture address to variable"), needs = setOf(Need.CAMERA, Need.OVERLAY)) { a -> a.save(photo(a)) }
+        flag("quiet", "Senza finestra né suono (serve l'accessibilità)", "No window or sound (needs accessibility)"), variable("var", "Indirizzo dell'immagine nella variabile", "Picture address to variable"), needs = setOf(Need.CAMERA, Need.OVERLAY)) { a -> a.save(photo(a)) }
     action("video_record", c, "Registra video", "Record video", op, camera(start), choice("quality", "Qualità", "Quality", "fhd|Full HD (1080p)|Full HD (1080p)", "hd|HD (720p)|HD (720p)", "sd|Ridotta (480p)|Low (480p)", "uhd|4K, se disponibile|4K, if available", showIf = start),
         Field("audio", "Registra anche l'audio", "Record sound too", FT.BOOL, "true", showIf = start), max(Medium.VIDEO), wait, file, needs = setOf(Need.CAMERA, Need.MIC, Need.OVERLAY, Need.NOTIF)) { a -> if (a["op"] == "stop") stopRecording(a, Medium.VIDEO) else startRecording(a, Medium.VIDEO) }
     action("audio_record", c, "Registra audio", "Record audio", op, choice("quality", "Qualità", "Quality", "voice|Voce (file piccolo)|Voice (small file)", "high|Alta, stereo|High, stereo", showIf = start), max(Medium.AUDIO), wait, file,

@@ -39,6 +39,8 @@ Written on 30/12/2026. The automatic tests run on the PC without failures. Teste
 **Works on the phone**
 
 - **`photo_take`, `audio_record`, `video_record`:** both cameras, from the background and with the phone locked and the screen off; stop by an action, by maximum duration and by cancelling the macro; a macro in "Restart" mode starts a new recording as soon as the old file is closed; a recording interrupted by killing the app is recovered.
+- **`photo_take` with "No window or sound"** (30/12/2026): after a wrong PIN the front camera takes the picture while the PIN page stays open. It uses the camera access Android gives to the accessibility service while the screen is on; otherwise it opens the usual window and logs a warning. Android's green camera dot cannot be hidden.
+- **`location_mode` and `location_get`:** location turned on from off with the secure settings permission, fix in about 3 seconds.
 - **Scenes** (`scene_show`, `scene_hide`, `scene_event`, `scene_shown`): text that updates live, text field, password, switch, slider, buttons, image, web page, Back, closing by timeout, keyboard. The typed password does not appear in the log or in the run history. On a locked phone the action stops with a clear error.
 - **`stopwatch_set`, `stopwatch` trigger, `{stopwatch=}` and `{stopwatch_time=}`.**
 - **`qr_create`, `qr_read`** (reading the image just created).

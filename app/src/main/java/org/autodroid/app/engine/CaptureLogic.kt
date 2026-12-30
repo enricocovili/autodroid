@@ -69,7 +69,7 @@ internal object CaptureRules {
 /** Richiesta affidata a CaptureActivity, che deve essere visibile: solo così Android concede fotocamera e microfono. */
 internal sealed class CaptureRequest { val id = newId(); val shown = CompletableDeferred<Unit>(); @Volatile var close: () -> Unit = {} }
 
-internal class Snap(val front: Boolean, val flash: String, val size: String, val quality: Int) : CaptureRequest() {
+internal class Snap(val front: Boolean, val flash: String, val size: String, val quality: Int, /** Senza finestra né suono. */ val quiet: Boolean = false) : CaptureRequest() {
     val result = CompletableDeferred<String>(); /** Avviso da mostrare anche se la foto è riuscita. */ @Volatile var note: String? = null
 }
 
