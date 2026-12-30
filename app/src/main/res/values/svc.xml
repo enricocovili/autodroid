@@ -1,0 +1,9 @@
+<resources>
+    <string name="widget_name">Run a macro</string>
+    <style name="Theme.Popup" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

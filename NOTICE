@@ -1,0 +1,27 @@
+AutoDroid
+=========
+
+Lettura del testo nelle immagini
+--------------------------------
+Tesseract4Android 4.9.0 — https://github.com/adaptech-cz/Tesseract4Android
+  Copyright 2019 Adaptech s.r.o., Robert Pösel — Apache License, Version 2.0
+Comprende:
+  Tesseract OCR — https://github.com/tesseract-ocr/tesseract — Apache License, Version 2.0
+  Leptonica — Copyright (C) 2001-2020 Leptonica. All rights reserved. — licenza BSD a 2 clausole
+    https://raw.githubusercontent.com/DanBloomberg/leptonica/master/leptonica-license.txt
+  libpng — Copyright (c) 1995-2026 The PNG Reference Library Authors.
+    PNG Reference Library License version 2
+    https://raw.githubusercontent.com/pnggroup/libpng/libpng16/LICENSE
+  libjpeg — this software is based in part on the work of the Independent JPEG Group.
+I dati delle lingue non sono inclusi: li scarica l'utente da
+  https://github.com/tesseract-ocr/tessdata_fast — Apache License, Version 2.0
+
+Codici QR
+---------
+ZXing core 3.6.0 — https://github.com/zxing/zxing — Apache License, Version 2.0
+
+Meteo
+-----
+Dati di Open-Meteo.com (https://open-meteo.com), con licenza CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Il servizio gratuito è riservato agli usi
+non commerciali.

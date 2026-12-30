@@ -1,0 +1,1 @@
+<resources><string name="a11y_desc">Used only by your macros: detects the foreground app, reads or taps the screen and presses system buttons. Nothing leaves the device unless a macro sends it.</string></resources>

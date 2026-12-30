@@ -1,0 +1,10 @@
+<resources>
+    <color name="window_bg">#F2F5F2</color>
+    <style name="Theme.AutoDroid" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_bg</item>
+        <item name="android:colorBackground">@color/window_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">#1B3B30</item>
+    </style>
+</resources>
