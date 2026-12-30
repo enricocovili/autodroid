@@ -6,6 +6,13 @@ Crea macro con trigger, vincoli e azioni, oppure chiedi all'assistente vocale di
 
 **[Scarica l'APK](https://github.com/enricocovili/autodroid/releases/latest/download/AutoDroid.apk)** · [tutte le versioni](https://github.com/enricocovili/autodroid/releases)
 
+<p>
+  <img src="docs/screenshots/macros.png" width="24%" alt="Elenco delle macro">
+  <img src="docs/screenshots/editor.png" width="24%" alt="Editor di una macro">
+  <img src="docs/screenshots/triggers.png" width="24%" alt="Scelta di un trigger">
+  <img src="docs/screenshots/assistant.png" width="24%" alt="Assistente vocale">
+</p>
+
 ```sh
 ./build.sh :app:assembleDebug   # JDK 21, Android SDK 37
 ```

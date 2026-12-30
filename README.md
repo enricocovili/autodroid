@@ -6,6 +6,13 @@ Build macros from triggers, constraints and actions, or ask the voice assistant 
 
 **[Download the APK](https://github.com/enricocovili/autodroid/releases/latest/download/AutoDroid.apk)** · [all releases](https://github.com/enricocovili/autodroid/releases)
 
+<p>
+  <img src="docs/screenshots/macros.png" width="24%" alt="Macro list">
+  <img src="docs/screenshots/editor.png" width="24%" alt="Macro editor">
+  <img src="docs/screenshots/triggers.png" width="24%" alt="Choosing a trigger">
+  <img src="docs/screenshots/assistant.png" width="24%" alt="Voice assistant">
+</p>
+
 ```sh
 ./build.sh :app:assembleDebug   # JDK 21, Android SDK 37
 ```
