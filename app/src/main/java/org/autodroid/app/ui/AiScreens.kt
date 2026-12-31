@@ -238,6 +238,7 @@ private fun took(ms: Long) = when { ms < 1000 -> "$ms ms"; ms < 60_000 -> "%.1f 
     val copy = rememberCopy()
     val rows = remember(data) { data.filterValues { it.isNotEmpty() }.flatMap { (k, v) -> val m = if (v.startsWith("{")) parseValue(v) as? Map<*, *> else null; if (m == null) listOf(Triple(k, null as String?, v)) else m.map { Triple(k, it.key.toString() as String?, it.value.show().ifEmpty { "—" }) } } }; if (rows.isEmpty()) return
     Text(title, Modifier.padding(top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    remember(data) { data.values.firstNotNullOfOrNull { Geo.find(parseValue(it)) } }?.let { (la, lo) -> MapMenu(la, lo, tr("Apri nella mappa", "Open in maps")) }
     rows.forEach { (k, sub, v) -> Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraSmall).clickable(onClickLabel = tr("Copia", "Copy")) { copy(v) }.padding(vertical = 4.dp)) {
         Text(label(k) + if (sub == null) "" else "[$sub]", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(v, maxLines = 12, overflow = TextOverflow.Ellipsis) } }
 }
