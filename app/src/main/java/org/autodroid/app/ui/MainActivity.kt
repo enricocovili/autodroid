@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
         Route.Templates -> TemplatesScreen(); Route.Import -> ImportScreen(); Route.Permissions -> PermissionsScreen(); Route.Privileged -> PrivilegedScreen()
         Route.Http -> HttpScreen(); Route.Mqtt -> MqttScreen(); Route.Smtp -> SmtpScreen(); Route.Services -> ServicesScreen()
         Route.Imap -> ImapScreen(); Route.Hue -> HueScreen(); Route.Language -> LanguageScreen(); Route.Scenes -> ScenesScreen(); is Route.SceneEdit -> SceneEditScreen(r.id)
-        Route.Assistant -> AssistScreen(); Route.Licences -> LicencesScreen(); is Route.Licence -> LicenceScreen(r)
+        Route.Assistant -> AssistScreen(); Route.Voice -> VoiceScreen(); Route.Licences -> LicencesScreen(); is Route.Licence -> LicenceScreen(r)
         Route.Ai -> AiScreen(); is Route.Run -> RunScreen(r.id); is Route.Runs -> RunsScreen(r.macro)
     }
 }

@@ -8,14 +8,8 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.media.session.MediaSessionManager
 import android.net.Uri
-import android.os.Bundle
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.view.KeyEvent
 import java.util.Collections
-import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
 import org.autodroid.app.core.*
 import org.autodroid.app.engine.Kit.action
@@ -29,7 +23,7 @@ import org.autodroid.app.engine.Kit.target
 import org.autodroid.app.svc.NotifService
 
 private val usage = choice("stream", "Canale audio", "Audio channel", "music|Multimediale|Media", "alarm|Sveglia|Alarm", "notif|Notifiche|Notifications", "ring|Suoneria|Ringtone")
-private fun Args.attrs(speech: Boolean = false): AudioAttributes = AudioAttributes.Builder().setUsage(when (this["stream"]) { "alarm" -> AudioAttributes.USAGE_ALARM; "notif" -> AudioAttributes.USAGE_NOTIFICATION; "ring" -> AudioAttributes.USAGE_NOTIFICATION_RINGTONE; else -> AudioAttributes.USAGE_MEDIA }).setContentType(if (speech) AudioAttributes.CONTENT_TYPE_SPEECH else AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+internal fun Args.attrs(speech: Boolean = false): AudioAttributes = AudioAttributes.Builder().setUsage(when (this["stream"]) { "alarm" -> AudioAttributes.USAGE_ALARM; "notif" -> AudioAttributes.USAGE_NOTIFICATION; "ring" -> AudioAttributes.USAGE_NOTIFICATION_RINGTONE; else -> AudioAttributes.USAGE_MEDIA }).setContentType(if (speech) AudioAttributes.CONTENT_TYPE_SPEECH else AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
 internal val streams = mapOf("music" to AudioManager.STREAM_MUSIC, "ring" to AudioManager.STREAM_RING, "notif" to AudioManager.STREAM_NOTIFICATION, "alarm" to AudioManager.STREAM_ALARM, "system" to AudioManager.STREAM_SYSTEM, "call" to AudioManager.STREAM_VOICE_CALL)
 internal val streamField = choice("stream", "Volume", "Volume", "music|Multimediale|Media", "ring|Suoneria|Ringer", "notif|Notifiche|Notifications", "alarm|Sveglia|Alarm", "system|Sistema|System", "call|Chiamata|Call")
@@ -55,38 +49,6 @@ internal object Sounds {
         val max = a.num("max", if (loop) 30.0 else 0.0)
         if (max > 0) Engine.bg.launch { withTimeoutOrNull((max * 1000).toLong()) { end.await() } ?: run { runCatching { p.stop() }; free() } }
         if (a.bool("wait")) try { while (!end.isCompleted && p in players) { withTimeoutOrNull(500) { end.await() } } } catch (e: CancellationException) { runCatching { p.stop() }; free(); throw e }
-    }
-}
-
-internal object Voice {
-    private var tts: TextToSpeech? = null
-    private val waiting = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
-    /** Frase in lettura adesso, e frasi in coda di chi ha smesso di aspettarle. */
-    @Volatile private var now: String? = null; private val dropped: MutableSet<String> = ConcurrentHashMap.newKeySet()
-    fun stop() { tts?.stop(); waiting.values.forEach { it.complete(true) } }
-    /** Chi aspettava è stato interrotto: le sue frasi tacciono, senza zittire quella di un'altra macro. */
-    private fun drop(ids: List<String>) { val mine = ids.filter { waiting.remove(it) != null }; if (mine.isEmpty()) return; dropped += mine; if (now in mine || waiting.isEmpty()) tts?.stop() }
-    private suspend fun engine(): TextToSpeech = tts ?: Kit.ui {
-        val ok = CompletableDeferred<Int>(); val t = TextToSpeech(ctx) { ok.complete(it) }
-        val r = try { withTimeoutOrNull(10_000) { ok.await() } } catch (e: CancellationException) { t.shutdown(); throw e }
-        if (r != TextToSpeech.SUCCESS) { t.shutdown(); fail(tr("Sintesi vocale non disponibile", "Text-to-speech is not available")) }
-        t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            private fun over(id: String?) { if (now == id) now = null; if (id != null) dropped -= id }
-            override fun onStart(id: String?) { now = id; if (id in dropped) t.stop() }
-            override fun onDone(id: String?) { over(id); waiting.remove(id)?.complete(true) }
-            @Deprecated("API") override fun onError(id: String?) { over(id); waiting.remove(id)?.complete(false) }
-            override fun onStop(id: String?, i: Boolean) { over(id); waiting.remove(id)?.complete(true) }
-        }); tts = t; t
-    }
-    suspend fun speak(a: Args) {
-        Kit.requireAudible(); val t = engine(); val text = a.required("text"); val lang = a["lang"].trim().let { if (it.isEmpty()) Locale.getDefault() else Locale.forLanguageTag(it) }
-        if (t.setLanguage(lang) < TextToSpeech.LANG_AVAILABLE) fail(tr("Voce non installata per la lingua", "No voice installed for language") + " ${lang.displayLanguage}")
-        t.setSpeechRate(a.num("speed", 1.0).coerceIn(0.1, 4.0).toFloat()); t.setPitch(a.num("pitch", 1.0).coerceIn(0.1, 2.0).toFloat()); t.setAudioAttributes(a.attrs(true))
-        val parts = text.chunked(TextToSpeech.getMaxSpeechInputLength() - 100); var last: CompletableDeferred<Boolean>? = null; val ids = ArrayList<String>()
-        parts.forEachIndexed { i, s -> val id = UUID.randomUUID().toString(); ids += id; last = CompletableDeferred<Boolean>().also { waiting[id] = it }
-            if (t.speak(s, if (i == 0 && a.bool("flush")) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, Bundle.EMPTY, id) != TextToSpeech.SUCCESS) { waiting.remove(id); tts = null; t.shutdown(); fail(tr("La sintesi vocale non ha accettato il testo", "Text-to-speech rejected the text")) } }
-        // Annullare l'attesa (macro interrotta, finestra chiusa) non ferma da solo la voce.
-        if (a.bool("wait") && !try { last!!.await() } catch (e: CancellationException) { drop(ids); throw e }) fail(tr("Lettura non riuscita", "Speech failed"))
     }
 }
 
@@ -126,7 +88,7 @@ internal fun audioActions() {
     }
     action("play_sound", c, "Riproduci suono", "Play sound", choice("sound", "Suono", "Sound", "notification|Suono di notifica|Notification sound", "alarm|Suono della sveglia|Alarm sound", "ringtone|Suoneria|Ringtone", "file|File audio|Audio file"), text("file", "File", "File", showIf = "sound" to setOf("file")), usage, numb("max", "Ferma dopo (secondi, vuoto = automatico)", "Stop after (seconds, empty = automatic)"), flag("wait", "Aspetta la fine", "Wait until finished")) { a -> Sounds.play(a) }
     action("sound_stop", c, "Ferma suoni e voce", "Stop sounds and speech") { Sounds.stop() }
-    action("speak", c, "Leggi ad alta voce", "Speak text", multi("text", "Testo", "Text"), text("lang", "Lingua (vuoto = del telefono, es. it-IT)", "Language (empty = phone, e.g. en-GB)"), numb("speed", "Velocità", "Speed", "1"), numb("pitch", "Tono", "Pitch", "1"), usage, flag("flush", "Interrompi la lettura in corso", "Interrupt current speech"), flag("wait", "Aspetta la fine", "Wait until finished", true)) { a -> Voice.speak(a) }
+    action("speak", c, "Leggi ad alta voce", "Speak text", multi("text", "Testo", "Text"), text("lang", "Lingua (vuoto = del telefono, es. it-IT)", "Language (empty = phone, e.g. en-GB)"), choice("voice", "Voce", "Voice", "|Come nelle impostazioni|As in settings", "f|Femminile, se c'è|Female, if available", "m|Maschile, se c'è|Male, if available"), numb("speed", "Velocità (1 = come nelle impostazioni)", "Speed (1 = as in settings)", "1"), numb("pitch", "Tono", "Pitch", "1"), usage, flag("flush", "Interrompi la lettura in corso", "Interrupt current speech"), flag("wait", "Aspetta la fine", "Wait until finished", true)) { a -> Voice.speak(a) }
     action("mic_mute", c, "Microfono", "Microphone", choice("state", "Stato", "State", "off|Silenzia|Mute", "on|Riattiva|Unmute", "toggle|Inverti|Toggle")) { a ->
         val m = audio(); val on = a.target(!m.isMicrophoneMute); m.isMicrophoneMute = !on
         if (!poll(1500) { m.isMicrophoneMute == !on }) fail(tr("Android non ha applicato la modifica al microfono", "Android did not apply the microphone change"))

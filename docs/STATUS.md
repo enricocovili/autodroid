@@ -5,6 +5,14 @@ Version 0.2.0, updated on 31/12/2026. All three phases of the [plan](PLAN.md) ar
 
 Test phone: Xiaomi Mi MIX 2, LineageOS, Android 11 (API 30), **without root and without Shizuku**.
 
+## After 0.2.0, not released yet
+
+**Reading aloud**, written and tested on 31/12/2026. A screen in Settings with speed and female or male voice for each language, used by the `speak` block and by the assistant; the block can also ask for a female or male voice. The voices are those of the phone's speech engine: AutoDroid adds none.
+
+- **On the Pixel 10a with Google's engine:** list of voices, previews on the phone and online, speed, link to Android's settings, the block with female, male and saved voice, in Italian and English.
+- **Female or male:** Android does not say. For Google's voices AutoDroid has a list; for the others it measures the pitch of a silent sample. On 32 Google voices the measure agreed with the list, except for two Indonesian ones swapped in the list. A very deep female voice can still be taken for a male one.
+- **Not tested:** the assistant's spoken replies with a chosen voice, other speech engines, a saved online voice without network.
+
 ## New in 0.2.0
 
 Written and tested on 31/12/2026. 344 automatic tests run on the PC without failures; tried on the Pixel 10a with Android 17 where stated.
@@ -137,7 +145,7 @@ Remaining limits:
 
 - **Everything that needs Shizuku or root:** Wi-Fi, mobile data, airplane mode, hotspot, NFC, stopping and blocking apps, restart, secure settings, `logcat`.
 - **Real sending:** SMS, calls, Telegram. SMTP and MQTT were checked only with simulated servers on the PC.
-- **Reading aloud:** the test phone has no TTS engine. The error is reported correctly.
+- **Reading aloud** on the Xiaomi, which has no TTS engine: the error is reported correctly.
 - **Location and geofences:** location was off on the test phone.
 - **Physical gestures:** fingerprint, NFC, headphones, USB.
 - **Android 12 and later:** see "Tested on Android 17". Bluetooth and a phone left idle for a long time off the charger remain.

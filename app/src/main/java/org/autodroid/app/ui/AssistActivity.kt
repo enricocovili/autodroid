@@ -163,7 +163,7 @@ class AssistActivity : ComponentActivity(), AssistUi {
     private val aloud get() = Store.setting("assist_speak") == "true"
     /** Legge [t] e poi prosegue con [next]; se viene zittita, [next] non parte. Resta fuori da [job], così mentre parla si può già chiedere altro. */
     private fun say(t: String, next: () -> Unit) { voice?.cancel(); voice = lifecycleScope.launch {
-        AssistDevice.run(Node("speak", mapOf("text" to "{ai=t}", "lang" to language(), "wait" to "true", "flush" to "true")), mapOf("ai:t" to t)); voice = null; next()
+        AssistDevice.run(Node("speak", mapOf("text" to "{ai=t}", "lang" to language().substringBefore('-'), "wait" to "true", "flush" to "true")), mapOf("ai:t" to t)); voice = null; next()
     } }
     fun hush() { voice?.cancel(); voice = null }
     /** Qualunque tocco zittisce la voce, anche su un punto vuoto. */
@@ -203,7 +203,7 @@ class AssistActivity : ComponentActivity(), AssistUi {
         voice?.cancel(); voice = lifecycleScope.launch {
             // Dopo essere tornata davanti la finestra impiega un attimo; senza finestra non si parla e non si ascolta.
             if (!Kit.poll(3000, 100) { front && visible }) return@launch
-            if (aloud) AssistDevice.run(Node("speak", mapOf("text" to "{ai=t}", "lang" to language(), "wait" to "true", "flush" to "true")), mapOf("ai:t" to t))
+            if (aloud) AssistDevice.run(Node("speak", mapOf("text" to "{ai=t}", "lang" to language().substringBefore('-'), "wait" to "true", "flush" to "true")), mapOf("ai:t" to t))
             voice = null; if (ask === a) hear()
         }
     }
