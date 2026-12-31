@@ -26,17 +26,19 @@ class AssistReply(val text: String, val acted: Boolean, val read: Boolean, val l
  * Le azioni verso altre persone chiedono sempre conferma. Dopo aver letto testi scritti da altri (notifiche, calendario) la chiede ogni azione.
  */
 class Assistant(private val cfg: () -> AiConfig?, private val ui: AssistUi, private val phone: AssistPhone, private val has: (Need) -> Boolean, private val run: suspend (Node, Map<String, Any?>) -> Step, private val io: suspend (HttpCall) -> HttpReply) {
-    private var chat: AiChat? = null; private var exposed = false
+    private var chat: AiChat? = null; private var used: AiConfig? = null; private var exposed = false
     private val byName = AssistTools.all.associateBy { it.name }
 
     suspend fun ask(text: String): AssistReply {
-        val c = chat ?: AiChat(cfg() ?: throw AiError(tr("Prima collega un servizio AI", "Connect an AI service first")), SYSTEM + AiSpec.clock(), AssistTools.all.map { it.spec }, effort = "low", io = io)
+        val x = cfg() ?: throw AiError(tr("Prima collega un servizio AI", "Connect an AI service first"))
+        val c = chat?.takeIf { used?.same(x) == true } ?: AiChat(x, SYSTEM + AiSpec.clock(), AssistTools.all.map { it.spec }, effort = "low", io = io)
         // Se qualcosa si interrompe a metà la cronologia resta incompleta e il servizio la rifiuterebbe: si riparte da capo.
-        chat = null; c.user(text); var acted = false; var read = false; var left = false
+        chat = null; used = x; c.user(text); var acted = false; var read = false; var left = false
         repeat(TURNS) {
             val r = c.send()
             if (r.uses.isEmpty()) { chat = c; return AssistReply(r.text, acted, read, left) }
             c.results(r.uses.map { u ->
+                u.error?.let { return@map AiResult(u, it, true) }
                 val t = byName[u.name] ?: return@map AiResult(u, "Unknown tool", true)
                 val p = try { t.make(phone, u.input) } catch (e: BadInput) { return@map AiResult(u, e.message!!, true) }
                 val (res, ok) = use(t, p, u)

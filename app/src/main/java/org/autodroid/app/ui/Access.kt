@@ -73,7 +73,7 @@ fun needReason(n: Need) = when (n) {
     Need.ADMIN -> tr("Facoltativo: serve solo a contare gli sblocchi falliti. AutoDroid non può bloccare né cancellare il telefono", "Optional: only used to count failed unlocks. AutoDroid cannot lock or wipe the phone")
     Need.CAMERA -> tr("Per scattare foto, registrare video e leggere codici QR", "To take photos, record video and read QR codes"); Need.MIC -> tr("Per registrare audio e l'audio dei video", "To record audio and the sound of videos")
     Need.IMAP -> tr("Per reagire alle email in arrivo", "To react to incoming email"); Need.HUE -> tr("Per controllare le luci Hue nella rete di casa", "To control Hue lights on your home network")
-    Need.AI -> tr("Scegli Claude oppure un modello sul tuo computer", "Choose Claude or a model on your own computer")
+    Need.AI -> tr("Scegli un servizio AI oppure un modello sul tuo computer", "Choose an AI service or a model on your own computer")
     Need.HTTP -> tr("Per ricevere webhook dalla rete locale", "To receive webhooks from the local network"); Need.MQTT -> tr("Per ricevere e inviare messaggi MQTT", "To receive and send MQTT messages"); Need.SMTP -> tr("Per inviare email senza aprire altre app", "To send email without opening other apps")
 }
 

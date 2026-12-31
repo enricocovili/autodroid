@@ -22,11 +22,8 @@ object Ai {
     /** Modelli proposti e prezzo per milione di token, in ingresso e in uscita. */
     val MODELS = listOf(Triple("claude-haiku-5-5", "Claude Haiku 5.5", "0,10 $ / 0,50 $"), Triple("claude-sonnet-5-6", "Claude Sonnet 5.6", "2 $ / 10 $"), Triple("claude-opus-5-6", "Claude Opus 5.6", "4 $ / 20 $"))
     const val DAILY = "200"
-    fun config(get: (String) -> String = { Store.setting(it) }): AiConfig? = when (get("ai_provider")) {
-        "claude" -> AiConfig("claude", AiChat.CLAUDE, get("ai_api_key").trim(), get("ai_model")).takeIf { it.key.isNotEmpty() && it.model.isNotEmpty() }
-        "ollama" -> AiConfig("ollama", get("ai_url").trim(), "", get("ai_local_model").trim()).takeIf { it.base.isNotEmpty() && it.model.isNotEmpty() }
-        else -> null
-    }
+    /** [model] falso = basta ciò che serve per la verifica. */
+    fun config(model: Boolean = true, get: (String) -> String = Store.settings.value.let { m -> { m[it].orEmpty() } }): AiConfig? = AiProviders.config(get, model, AiSignIn::token)
     val ready get() = config() != null
     /** Richieste fatte oggi. */
     fun used(): Int = Store.setting("ai_used").split(":").let { if (it[0] == LocalDate.now().toString()) it.getOrNull(1)?.toIntOrNull() ?: 0 else 0 }
@@ -84,7 +81,7 @@ class ApprovalReceiver : BroadcastReceiver() {
     }
 }
 
-private val think = choice("think", "Ragionamento (solo Claude)", "Reasoning (Claude only)", "medium|Normale|Normal", "low|Rapido|Fast", "high|Approfondito|Thorough")
+private val think = choice("think", "Ragionamento (se il modello lo prevede)", "Reasoning (if the model supports it)", "medium|Normale|Normal", "low|Rapido|Fast", "high|Approfondito|Thorough")
 
 /** Non «token» nel nome: verrebbe nascosto come una credenziale. */
 private val USAGE get() = tr("consumo", "usage")
@@ -116,7 +113,7 @@ internal fun aiActions() {
                 val r = chat.send(); used = used.first + r.tokensIn to used.second + r.tokensOut; a.scope.step?.output(USAGE, usage(used.first, used.second))
                 if (r.uses.isEmpty()) { a.save(r.text); if (a.raw("var").isBlank()) a.scope.step?.output(tr("risposta", "answer"), r.text); return@guarded }
                 if (turn == max) break
-                chat.results(r.uses.map { u -> val t = byName[u.name]; if (t == null) AiResult(u, "Unknown tool", true) else t.use(u, a.scope, ask) })
+                chat.results(r.uses.map { u -> val t = byName[u.name]; if (t == null) AiResult(u, "Unknown tool", true) else if (u.error != null) AiResult(u, u.error, true) else t.use(u, a.scope, ask) })
             }
             throw AiError(tr("L'agente non ha finito entro $max turni", "The agent did not finish within $max turns"))
         }

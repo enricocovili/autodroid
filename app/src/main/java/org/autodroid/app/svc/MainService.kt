@@ -33,7 +33,7 @@ class MainService : Service() {
 
     private fun notification(): Notification {
         val n = count(); val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val b = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(if (n == 1) tr("1 macro attiva", "1 active macro") else tr("$n macro attive", "$n active macros")).setContentIntent(open).setOngoing(true).setShowWhen(false).setSilent(true)
+        val b = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(if (n == 0 && AiSignIn.waiting) tr("Accesso in corso nel browser", "Signing in with the browser") else if (n == 1) tr("1 macro attiva", "1 active macro") else tr("$n macro attive", "$n active macros")).setContentIntent(open).setOngoing(true).setShowWhen(false).setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_MIN).setCategory(Notification.CATEGORY_SERVICE).setVisibility(NotificationCompat.VISIBILITY_SECRET)
         val stop = PendingIntent.getBroadcast(this, 2, Intent(this, CmdReceiver::class.java).setAction(CmdReceiver.STOP_ALL), PendingIntent.FLAG_IMMUTABLE)
         return b.addAction(0, tr("Interrompi tutto", "Stop all"), stop).build()
@@ -44,7 +44,8 @@ class MainService : Service() {
         @Volatile var running = false; private set
         @Volatile private var warned = false
         private fun count() = Store.macros.value.count { it.enabled }
-        private fun needed() = Engine.active && count() > 0
+        /** Durante un accesso il processo deve restare vivo: il browser torna a un indirizzo servito da qui. */
+        private fun needed() = Engine.active && count() > 0 || AiSignIn.waiting
         /** All'avvio del telefono il primo tentativo può fallire e il secondo riuscire: si avvisa solo se dopo un minuto il servizio manca ancora. */
         private fun refused(e: Exception) { if (!warned) { warned = true; Engine.bg.launch { delay(60_000); if (running || !needed()) warned = false else Store.log("E", "", tr("Android ha rifiutato l'avvio in background: apri AutoDroid una volta ed escludila dal risparmio batteria", "Android refused the background start: open AutoDroid once and exempt it from battery optimisation") + " (${e.javaClass.simpleName})") } } }
 

@@ -108,8 +108,12 @@ class SnapshotStateMapHolder(init: Map<String, String>) { val m = mutableStateMa
 @Composable fun SettingsForm(title: String, defaults: Map<String, String>, check: (Map<String, String>) -> String?, content: androidx.compose.foundation.lazy.LazyListScope.(get: (String) -> String, set: (String, String) -> Unit) -> Unit) {
     val nav = LocalNav.current; val say = LocalSay.current
     val saved = Store.settings.collectAsStateWithLifecycle().value; fun old(k: String) = saved[k] ?: defaults[k]!!
-    val f = rememberSaveable(saver = formSaver) { SnapshotStateMapHolder(defaults.keys.associateWith { old(it) }) }.m; val dirty = defaults.keys.any { f[it] != old(it) }; val err = check(f)
-    fun save(): Boolean { if (err != null) { say(err); return false }; for (k in defaults.keys) Store.setSetting(k, f[k]!!.let { if (isSecretKey(k)) it else it.trim() }); defaults.keys.forEach { f[it] = Store.setting(it) }; say(tr("Impostazioni salvate", "Settings saved")); return true }
+    val f = rememberSaveable(saver = formSaver) { SnapshotStateMapHolder(defaults.keys.associateWith { old(it) }) }.m
+    // Un valore cambiato altrove, come una chiave ottenuta accedendo dal browser, vince sul modulo: altrimenti Salva lo cancellerebbe.
+    val base = rememberSaveable(saver = formSaver) { SnapshotStateMapHolder(f.toMap()) }.m
+    LaunchedEffect(saved) { for (k in defaults.keys) old(k).let { if (it != base[k]) { base[k] = it; f[k] = it } } }
+    val dirty = defaults.keys.any { f[it] != old(it) }; val err = check(f)
+    fun save(): Boolean { if (err != null) { say(err); return false }; Store.setSettings(defaults.keys.associateWith { k -> f[k]!!.let { if (isSecretKey(k)) it else it.trim() } }); defaults.keys.forEach { f[it] = Store.setting(it) }; say(tr("Impostazioni salvate", "Settings saved")); return true }
     val back = unsavedGuard(dirty, { if (save()) nav.pop() }) { nav.pop() }
     Page(title, back, actions = { Button({ save() }, Modifier.padding(end = 8.dp), enabled = dirty) { Text(tr("Salva", "Save")) } }) { pad -> PageList(pad) { content({ f[it]!! }, { k, v -> f[k] = v }); if (err != null && dirty) item("err") { Hint(err, true) } } }
 }

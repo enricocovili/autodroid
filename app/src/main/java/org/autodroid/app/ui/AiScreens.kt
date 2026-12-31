@@ -1,5 +1,7 @@
 package org.autodroid.app.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,53 +25,114 @@ import org.autodroid.app.engine.*
 
 // ---- servizio AI ----
 
+private fun aiOptions() = listOf("" to tr("Nessuno", "None"), "claude" to tr("Claude (Anthropic, a consumo)", "Claude (Anthropic, pay as you go)"), "openai" to tr("OpenAI (a consumo)", "OpenAI (pay as you go)"), "openrouter" to tr("OpenRouter (molti modelli, a consumo)", "OpenRouter (many models, pay as you go)"),
+    "gemini" to "Google Gemini", "deepseek" to "DeepSeek", "mistral" to "Mistral", "groq" to "Groq", "chatgpt" to tr("Abbonamento ChatGPT (sperimentale)", "ChatGPT plan (experimental)"), "ollama" to tr("Modello sul tuo computer (Ollama)", "Model on your computer (Ollama)"),
+    "custom" to tr("Avanzato: altro servizio compatibile con OpenAI", "Advanced: other OpenAI-compatible service"))
+private val aiDefaults = mapOf("ai_daily" to Ai.DAILY, "ai_provider" to "") + AiProviders.all.flatMap { p -> listOfNotNull(p.keyName.takeIf { p.keyed }, p.modelName, p.urlName.ifEmpty { null }) }.associateWith { "" }
+
 @Composable fun AiScreen() {
-    val scope = rememberCoroutineScope(); val s by Store.settings.collectAsStateWithLifecycle()
+    val c = LocalContext.current; val scope = rememberCoroutineScope(); val s by Store.settings.collectAsStateWithLifecycle(); val login by AiSignIn.state.collectAsStateWithLifecycle()
     var busy by remember { mutableStateOf(false) }; var ok by remember { mutableStateOf<String?>(null) }; var bad by remember { mutableStateOf<String?>(null) }; var local by remember { mutableStateOf<List<String>>(emptyList()) }
-    SettingsForm(tr("Intelligenza artificiale", "Artificial intelligence"), linkedMapOf("ai_api_key" to "", "ai_model" to "", "ai_url" to "", "ai_local_model" to "", "ai_daily" to Ai.DAILY, "ai_provider" to ""), { f ->
-        when {
-            (f["ai_daily"]!!.toIntOrNull() ?: 0) !in 1..100_000 -> tr("Il limite giornaliero deve essere almeno 1", "The daily limit must be at least 1")
-            f["ai_provider"] == "claude" && f["ai_api_key"]!!.isBlank() -> tr("Inserisci la chiave API", "Enter the API key")
-            f["ai_provider"] == "claude" && f["ai_model"]!!.isBlank() -> tr("Scegli il modello", "Choose the model")
-            f["ai_provider"] == "ollama" && f["ai_url"]!!.trim().let { !it.startsWith("http://") && !it.startsWith("https://") } -> tr("L'indirizzo deve iniziare con http:// o https://", "The address must start with http:// or https://")
-            f["ai_provider"] == "ollama" && f["ai_local_model"]!!.isBlank() -> tr("Indica il modello: con «Verifica» vedi quelli installati", "Enter the model: “Check” lists the installed ones")
-            else -> null
-        }
+    fun reset() { ok = null; bad = null; local = emptyList() }
+    // La sessione ChatGPT non fa parte del modulo: la scrive solo l'accesso.
+    fun full(get: (String) -> String): (String) -> String = { if (it == AiProviders.CHATGPT) s[it].orEmpty() else get(it) }
+    SettingsForm(tr("Intelligenza artificiale", "Artificial intelligence"), aiDefaults, { f ->
+        if ((f["ai_daily"]!!.toIntOrNull() ?: 0) !in 1..100_000) tr("Il limite giornaliero deve essere almeno 1", "The daily limit must be at least 1") else AiProviders.problem(full { f[it].orEmpty() })
     }) { get, set ->
+        val p = AiProviders.of(get("ai_provider")); val id = p?.id.orEmpty()
         item { Text(tr("Usato dall'assistente vocale e dai blocchi «Chiedi all'AI» e «Agente AI». I blocchi inviano solo il testo che indichi, e solo quando la macro viene eseguita; l'assistente invia le tue richieste e ciò che gli chiedi di leggere.", "Used by the voice assistant and by the “Ask the AI” and “AI agent” blocks. Blocks only send the text you set, and only when the macro runs; the assistant sends your requests and what you ask it to read."), Modifier.padding(bottom = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        item { Labeled(tr("Servizio", "Service")) { SelectBox(tr("Servizio", "Service"), get("ai_provider"), listOf("" to tr("Nessuno", "None"), "claude" to tr("Claude (Anthropic, a consumo)", "Claude (Anthropic, pay as you go)"), "ollama" to tr("Modello sul tuo computer (Ollama)", "Model on your computer (Ollama)"))) { set("ai_provider", it); ok = null; bad = null } } }
-        if (get("ai_provider") == "claude") {
-            item { Plain("k", tr("Chiave API", "API key"), get("ai_api_key"), "sk-ant-…", secret = true, type = KeyboardType.Password) { set("ai_api_key", it) } }
-            item { Hint(tr("Si crea su platform.claude.com ed è separata dall'abbonamento a Claude. Resta su questo telefono e non viene mai esportata: chi può leggere i dati dell'app può però usarla, quindi imposta un limite di spesa.", "Create it at platform.claude.com; it is separate from a Claude subscription. It stays on this phone and is never exported, but anyone who can read the app's data could use it, so set a spending limit.")); Spacer(Modifier.height(18.dp)) }
-            item { Labeled(tr("Modello", "Model")) {
-                SelectBox(tr("Modello", "Model"), get("ai_model"), listOf("" to tr("Scegli un modello", "Choose a model")) + Ai.MODELS.map { it.first to "${it.second}, ${it.third}" }) { set("ai_model", it) }
-                Hint(tr("Prezzo per milione di token, in ingresso e in uscita (dicembre 2026). Haiku basta per estrarre dati dai messaggi; Opus conserva i dati 30 giorni presso Anthropic.", "Price per million tokens, input and output (December 2026). Haiku is enough to extract data from messages; Opus requires Anthropic to keep data for 30 days."))
-            } }
+        item { Labeled(tr("Servizio", "Service")) { SelectBox(tr("Servizio", "Service"), id, aiOptions()) { set("ai_provider", it); reset() } } }
+        if (id == "openrouter") item(key = "in_openrouter") { SignInBox("openrouter", login, tr("Accedi con OpenRouter", "Sign in with OpenRouter"), tr("OpenRouter crea una chiave solo per AutoDroid: nella sua pagina puoi darle un limite di spesa. In alternativa incolla una chiave qui sotto.", "OpenRouter creates a key just for AutoDroid: on its page you can give it a spending limit. Or paste a key below."), if (get(p!!.keyName).isNotBlank()) tr("Collegato. Premi «Verifica» per vedere i modelli.", "Connected. Press “Check” to see the models.") else null) { AiSignIn.start(c, "openrouter") } }
+        if (id == "chatgpt") item(key = "in_chatgpt") { ChatGptBox(login, ChatGptSession.read(s[AiProviders.CHATGPT].orEmpty())) }
+        if (id == "custom") {
+            item { Plain("u_custom", tr("Indirizzo del servizio", "Service address"), get(p!!.urlName), "http://192.168.1.10:1234/v1", type = KeyboardType.Uri) { set(p.keyName, AiProviders.keyAfter(get(p.urlName), it, get(p.keyName))); set(p.urlName, it) } }
+            item { Hint(tr("Per LM Studio, llama.cpp, vLLM e ogni servizio con le stesse API di OpenAI. Senza percorso si usa /v1. Se cambi server la chiave viene tolta, così non arriva a quello nuovo.", "For LM Studio, llama.cpp, vLLM and any service with the same API as OpenAI. Without a path, /v1 is used. If you change server the key is removed, so it never reaches the new one."))
+                if (get(p!!.urlName).trim().startsWith("http://", true)) Hint(tr("Con http:// i testi viaggiano in chiaro: usalo solo in una rete di cui ti fidi.", "With http:// texts travel unencrypted: only use it on a network you trust.")); Spacer(Modifier.height(18.dp)) }
         }
-        if (get("ai_provider") == "ollama") {
+        if (p?.keyed == true) {
+            item(key = "k_$id") { Plain("k_$id", tr("Chiave API", "API key"), get(p.keyName), if (id == "custom") tr("Facoltativa", "Optional") else p.hint, secret = true, type = KeyboardType.Password) { set(p.keyName, it) } }
+            item { val safe = tr("Resta su questo telefono e non viene mai esportata: chi può leggere i dati dell'app può però usarla, quindi imposta un limite di spesa.", "It stays on this phone and is never exported, but anyone who can read the app's data could use it, so set a spending limit.")
+                Hint(when (id) { "claude" -> tr("Si crea su platform.claude.com ed è separata dall'abbonamento a Claude. ", "Create it at platform.claude.com; it is separate from a Claude subscription. ") + safe
+                    "openai" -> tr("Si crea su platform.openai.com ed è separata dall'abbonamento a ChatGPT. ", "Create it at platform.openai.com; it is separate from a ChatGPT subscription. ") + safe
+                    "custom" -> tr("Serve solo se il server la chiede. Resta su questo telefono e non viene mai esportata.", "Only needed if the server asks for it. It stays on this phone and is never exported."); else -> tr("Si crea su ${p.site}. ", "Create it at ${p.site}. ") + safe }); Spacer(Modifier.height(18.dp)) }
+        }
+        if (id == "claude") item { Labeled(tr("Modello", "Model")) {
+            SelectBox(tr("Modello", "Model"), get("ai_model"), listOf("" to tr("Scegli un modello", "Choose a model")) + Ai.MODELS.map { it.first to "${it.second}, ${it.third}" }) { set("ai_model", it) }
+            Hint(tr("Prezzo per milione di token, in ingresso e in uscita (dicembre 2026). Haiku basta per estrarre dati dai messaggi; Opus conserva i dati 30 giorni presso Anthropic.", "Price per million tokens, input and output (December 2026). Haiku is enough to extract data from messages; Opus requires Anthropic to keep data for 30 days."))
+        } }
+        if (id == "ollama") {
             item { Plain("u", tr("Indirizzo del computer", "Computer address"), get("ai_url"), "http://192.168.1.10:11434", type = KeyboardType.Uri) { set("ai_url", it) } }
             item { Hint(tr("Ollama di solito risponde solo al computer stesso: avvialo con OLLAMA_HOST=0.0.0.0:11434. Non chiede password, quindi usalo solo in una rete di cui ti fidi.", "Ollama normally answers only its own computer: start it with OLLAMA_HOST=0.0.0.0:11434. It has no password, so only use it on a network you trust.")); Spacer(Modifier.height(18.dp)) }
-            item { Plain("m", tr("Modello", "Model"), get("ai_local_model"), "qwen3:8b", type = KeyboardType.Uri) { set("ai_local_model", it) } }
-            if (local.isNotEmpty()) item { FlowRow(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { local.take(20).forEach { n -> FilterChip(get("ai_local_model") == n, { set("ai_local_model", n) }, { Text(n) }) } } }
         }
-        if (get("ai_provider").isNotEmpty()) {
+        if (p != null && id != "claude") {
+            val m = get(p.modelName)
+            item(key = "m_$id") { Plain("m_$id", tr("Modello", "Model"), m, if (id == "ollama") "qwen3:8b" else "", type = KeyboardType.Uri) { set(p.modelName, it) }
+                if (local.isEmpty() && id != "ollama") Hint(tr("Premi «Verifica» per scegliere dall'elenco. Per l'agente e l'assistente serve un modello che sappia usare strumenti.", "Press “Check” to choose from the list. The agent and the assistant need a model that can use tools.")) }
+            if (local.isNotEmpty()) item {
+                // L'elenco può avere centinaia di voci: ciò che si scrive nel campo le filtra.
+                val l = if (m.isBlank() || m in local) local.sortedByDescending { it == m } else local.filter { m.trim().lowercase() in it.lowercase() }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { l.take(20).forEach { n -> FilterChip(m == n, { set(p.modelName, n) }, { Text(n) }) } }
+                if (l.size > 20) Hint(tr("Altri ${l.size - 20}: scrivi una parte del nome per trovarli.", "${l.size - 20} more: type part of the name to find them.")) }
+            item { Spacer(Modifier.height(16.dp)) }
+        }
+        if (p != null) {
             item { Plain("d", tr("Richieste massime al giorno", "Maximum requests per day"), get("ai_daily"), type = KeyboardType.Number) { set("ai_daily", it.filter { c -> c.isDigit() }.take(6)) }
                 Hint(tr("Protegge da una macro che si ripete per errore. Oggi: ", "Protects you from a macro that repeats by mistake. Today: ") + remember(s) { Ai.used() }); Spacer(Modifier.height(18.dp)) }
             item {
+                val miss = AiProviders.problem(full(get), false)
                 OutlinedButton({
-                    val p = get("ai_provider"); val c = AiConfig(p, if (p == "claude") AiChat.CLAUDE else get("ai_url").trim(), get("ai_api_key").trim(), if (p == "claude") get("ai_model") else get("ai_local_model").trim()); busy = true; ok = null; bad = null
+                    val x = Ai.config(false, full(get)) ?: return@OutlinedButton; busy = true; ok = null; bad = null
                     scope.launch {
                         try {
-                            val l = Ai.guarded { AiChat.models(c) { Kit.io { HttpClient.send(it) } } }; if (p == "ollama") local = l
-                            if (c.model.isEmpty() || c.model in l || p == "ollama" && "${c.model}:latest" in l) ok = tr("Collegamento riuscito", "Connection successful") + if (c.model.isEmpty()) tr(". Ora scegli il modello.", ". Now choose the model.") else "" else bad = tr("Il servizio risponde, ma questo modello non è disponibile", "The service answers, but this model is not available") + ": ${c.model}"
+                            val l = Ai.guarded { AiChat.models(x) { Kit.io { HttpClient.send(it) } } }; if (id != "claude") local = l
+                            if (l.isEmpty()) bad = tr("Il server risponde ma non elenca modelli: controlla l'indirizzo e scrivi tu il nome del modello", "The server answers but lists no models: check the address and type the model name yourself")
+                            else if (x.model.isEmpty() || x.model in l || id == "ollama" && "${x.model}:latest" in l) ok = tr("Collegamento riuscito", "Connection successful") + if (x.model.isEmpty()) tr(". Ora scegli il modello.", ". Now choose the model.") else "" else bad = tr("Il servizio risponde, ma questo modello non è nell'elenco", "The service answers, but this model is not in its list") + ": ${x.model}"
                         } catch (e: CancellationException) { throw e } catch (e: Exception) { bad = e.message ?: e.toString() }
                         busy = false
                     }
-                }, enabled = !busy && if (get("ai_provider") == "claude") get("ai_api_key").isNotBlank() else get("ai_url").isNotBlank()) { if (busy) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }; Text(tr("Verifica (gratis)", "Check (free)")) }
-                ok?.let { Hint(it) }; bad?.let { Hint(it, true) }
+                }, enabled = !busy && miss == null) { if (busy) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }; Text(tr("Verifica (gratis)", "Check (free)")) }
+                miss?.let { Hint(it) }; ok?.let { Hint(it) }; bad?.let { Hint(it, true) }
             }
         }
     }
+}
+
+/** Accesso con il browser: pulsante, attesa ed esito. */
+@Composable private fun SignInBox(provider: String, login: SignIn?, label: String, about: String, done: String?, start: () -> Unit) {
+    val x = login?.takeIf { it.provider == provider }; var url by remember { mutableStateOf("") }; var wrong by remember { mutableStateOf(false) }
+    Column(Modifier.padding(bottom = 18.dp)) {
+        when (x?.step) {
+            "wait" -> {
+                Text(tr("Completa l'accesso nel browser, poi torna qui.", "Complete the sign-in in the browser, then come back here."), Modifier.padding(bottom = 12.dp))
+                Plain("paste_$provider", tr("Il browser mostra un errore? Ricarica la pagina, oppure copia qui il suo indirizzo", "Does the browser show an error? Reload the page, or copy its address here"), url, "http://…", type = KeyboardType.Uri) { url = it; wrong = false }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Button({ wrong = !AiSignIn.paste(url) }, enabled = url.isNotBlank()) { Text(tr("Continua", "Continue")) }; TextButton({ AiSignIn.cancel() }) { Text(tr("Annulla", "Cancel")) } }
+                if (wrong) Hint(tr("Non è l'indirizzo di questo accesso", "This is not the address of this sign-in"), true)
+            }
+            "busy" -> Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Text(tr("Completo l'accesso…", "Completing the sign-in…"), Modifier.padding(start = 12.dp)) }
+            else -> { Text(about, Modifier.padding(bottom = 12.dp)); Button(start) { Text(label) }; if (x?.step == "error") Hint(x.msg, true) else done?.let { Hint(it) } }
+        }
+    }
+}
+
+/** Uso del piano ChatGPT, secondo le regole di OpenAI per le app open source. */
+@Composable private fun ChatGptBox(login: SignIn?, a: ChatGptSession) {
+    val c = LocalContext.current; val say = LocalSay.current; val scope = rememberCoroutineScope(); val welcome by Store.settings.collectAsStateWithLifecycle()
+    fun usage() { c.open(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/settings/usage"))) }
+    Panel(Modifier.padding(bottom = 16.dp), color = MaterialTheme.colorScheme.tertiaryContainer) { Column(Modifier.padding(16.dp)) {
+        Text(tr("Sperimentale", "Experimental"), style = MaterialTheme.typography.titleSmall)
+        Text(tr("Non è ancora stato provato su un telefono vero. In alternativa usa OpenAI con una chiave API.", "It has not been tried on a real phone yet. The alternative is OpenAI with an API key."), style = MaterialTheme.typography.bodyMedium)
+    } }
+    if (a.usable && login?.takeIf { it.provider == "chatgpt" }?.step !in setOf("wait", "busy")) Column(Modifier.padding(bottom = 18.dp)) {
+        Text(tr("Stai usando il tuo piano ChatGPT", "Using ChatGPT plan") + if (a.email.isEmpty()) "" else ": ${a.email}")
+        Row { TextButton(::usage, contentPadding = PaddingValues(end = 12.dp)) { Text(tr("Gestisci l'utilizzo", "Manage usage")) }
+            TextButton({ scope.launch { val sure = withContext(Dispatchers.IO) { AiSignIn.signOut() }; say(if (sure) tr("Accesso chiuso", "Signed out") else tr("Uscita fatta sul telefono, ma OpenAI non l'ha confermata: puoi scollegare AutoDroid nelle impostazioni di ChatGPT", "Signed out on the phone, but OpenAI did not confirm it: you can disconnect AutoDroid in ChatGPT's settings")) } }) { Text(tr("Esci", "Sign out")) } }
+    } else {
+        SignInBox("chatgpt", login, tr("Continua con ChatGPT", "Continue with ChatGPT"), if (a.signed) tr("L'accesso c'è, ma manca il permesso di usare il piano.", "You are signed in, but permission to use the plan is missing.") else tr("Le richieste AI usano ciò che è incluso nel tuo piano ChatGPT, entro il limite che scegli nelle sue impostazioni. AutoDroid non vede le tue conversazioni.", "AI requests use what is included in your ChatGPT plan, within the limit you choose in its settings. AutoDroid cannot see your conversations."), null) { AiSignIn.start(c, "chatgpt", ask = a.signed) }
+        if (!a.signed && a.sub.isNotEmpty() && login?.step !in setOf("wait", "busy")) TextButton({ AiSignIn.start(c, "chatgpt", other = true) }) { Text(tr("Usa un altro account", "Use another account")) }
+    }
+    if (a.usable && welcome["ai_chatgpt_welcome"] != "true") AlertDialog({ Store.setSetting("ai_chatgpt_welcome", "true") }, title = { Text(tr("Stai usando il tuo piano ChatGPT", "You're using your ChatGPT plan")) },
+        text = { Text(tr("Le richieste AI di AutoDroid useranno il tuo piano ChatGPT. Puoi controllare e limitare l'utilizzo nelle impostazioni di ChatGPT.", "AutoDroid's AI requests will use your ChatGPT plan. You can check and limit usage in ChatGPT's settings.")) },
+        confirmButton = { Button({ Store.setSetting("ai_chatgpt_welcome", "true") }) { Text(tr("Ho capito", "Got it")) } })
 }
 
 // ---- dati da ottenere ----

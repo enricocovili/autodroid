@@ -111,8 +111,8 @@ object Http {
 }
 
 /** Una connessione per richiesta, al massimo [maxConn] insieme, 15 secondi in tutto per ricevere la richiesta. */
-class HttpServer(port: Int, private val token: () -> String, private val maxConn: Int = 16, private val readMs: Long = 15_000, private val onError: (Throwable) -> Unit = {}, private val handler: (HttpReq) -> HttpRes) : Closeable {
-    private val server = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(port), 32) }
+class HttpServer(port: Int, private val token: () -> String, private val maxConn: Int = 16, private val readMs: Long = 15_000, /** Raggiungibile solo da questo telefono, senza token: chi risponde controlla da sé la richiesta. */ private val local: Boolean = false, private val onError: (Throwable) -> Unit = {}, private val handler: (HttpReq) -> HttpRes) : Closeable {
+    private val server = ServerSocket().apply { reuseAddress = true; bind(if (local) InetSocketAddress(InetAddress.getByName("127.0.0.1"), port) else InetSocketAddress(port), 32) }
     private val pool = ThreadPoolExecutor(0, maxConn, 30, TimeUnit.SECONDS, SynchronousQueue()) { r -> Thread(r, "http").apply { isDaemon = true } }
     val port get() = server.localPort
 
@@ -140,7 +140,7 @@ class HttpServer(port: Int, private val token: () -> String, private val maxConn
             val r = Http.parse(input, s.inetAddress?.hostAddress.orEmpty().substringBefore('%')) { out.write("HTTP/1.1 100 Continue\r\n\r\n".toByteArray()); out.flush() } ?: return
             head = r.method == "HEAD"
             when {
-                !secretEquals(token(), Http.token(r)) -> HttpRes(401, "Token mancante o errato\n")
+                !local && !secretEquals(token(), Http.token(r)) -> HttpRes(401, "Token mancante o errato\n")
                 r.method != "GET" && r.method != "POST" -> HttpRes(405, "Metodo non supportato\n")
                 else -> handler(r)
             }

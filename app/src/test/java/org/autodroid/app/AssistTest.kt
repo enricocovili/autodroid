@@ -106,6 +106,14 @@ class AssistTest {
         assertEquals("Torcia accesa.", r.text); assertTrue(r.acted); assertFalse(r.read); assertEquals(listOf("torch"), ran.map { it.type }); assertEquals(emptyList<String>(), asked); assertEquals("Done.", last()[0]["content"]!!.jsonPrimitive.content)
         assertEquals("low", sent[0]["output_config"]!!.jsonObject["effort"]!!.jsonPrimitive.content); assertTrue(sent[0]["tools"]!!.jsonArray.none { "strict" in it.jsonObject })
     }
+    /** Con un altro servizio la cronologia ha un altro formato, e quella vecchia non deve arrivargli. */
+    @Test fun changingServiceStartsANewConversation() = runBlocking {
+        var c = AiConfig("claude", "http://x", "k", "m"); val to = ArrayList<HttpCall>()
+        val a = Assistant({ c }, ui, phone, { true }, { n, _ -> Step(null, null, n, n.type) }) { to += it; HttpReply(200, emptyMap(), replies.removeFirst(), 0, "") }
+        say("ciao"); a.ask("uno"); c = AiConfig("claude", "http://x", "k", "m"); say("ciao"); a.ask("due"); assertEquals(3, Json.parseToJsonElement(to[1].body!!.decodeToString()).jsonObject["messages"]!!.jsonArray.size)
+        c = AiConfig("groq", "http://y", "k2", "m"); replies += """{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}"""; assertEquals("ok", a.ask("tre").text)
+        assertEquals("http://y/chat/completions", to[2].url); val b = to[2].body!!.decodeToString(); assertFalse("uno" in b || "\"due\"" in b); assertTrue("Bearer k2" in to[2].headers.map { it.second } && to[2].headers.none { it.second == "k" })
+    }
     @Test fun callsAndMessagesAlwaysAsk() = runBlocking {
         yes = false; turn(use("a", "call", """{"number":"333"}"""), use("b", "send_message", """{"channel":"sms","number":"333","text":"x"}""")); say("Annullato."); val r = assistant().ask("chiama")
         assertEquals(listOf("call", "sms_send"), asked); assertEquals(emptyList<Node>(), ran); assertFalse(r.acted); assertTrue(last().all { it["is_error"]!!.jsonPrimitive.boolean })

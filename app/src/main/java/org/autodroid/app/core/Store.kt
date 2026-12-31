@@ -91,6 +91,8 @@ object Store {
     }
 
     fun setting(k: String, d: String = "") = settings.value[k] ?: d
+    /** Tutti insieme: chi legge non vede mai un indirizzo nuovo con una chiave vecchia. */
+    fun setSettings(m: Map<String, String>) { settings.update { it + m }; save("settings.json", sm) { settings.value } }
     fun setSetting(k: String, v: String) { settings.update { it + (k to v) }; save("settings.json", sm) { settings.value } }
 
     private var pendingLog = false
