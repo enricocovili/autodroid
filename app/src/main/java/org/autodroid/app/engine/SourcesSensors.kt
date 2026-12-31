@@ -110,7 +110,8 @@ private fun Live.geofence() {
             val was = if (p.contains(f.key)) p.getBoolean(f.key, false) else null; val now = insideFence(was, d, acc, f.r) ?: continue
             if (now == was) continue
             p.edit().putBoolean(f.key, now).apply()
-            if (was != null) fire(f.x, mapOf("state" to if (now) "enter" else "exit", "geofence_lat" to l.latitude.toString(), "geofence_lon" to l.longitude.toString(), "geofence_distance" to d.toInt().toString()))
+            if (was != null) fire(f.x, mapOf("state" to if (now) "enter" else "exit", "geofence_lat" to l.latitude.toString(), "geofence_lon" to l.longitude.toString(), "geofence_distance" to d.toInt().toString(),
+                "geofence_link" to Geo.osm(l.latitude, l.longitude), "geofence_link_google" to Geo.google(l.latitude, l.longitude)))
         }
         // Tempo minimo per raggiungere il confine a circa 110 km/h, tra 1 e 10 minuti.
         val ms = (nearest / 30 * 1000).toLong().coerceIn(60_000, 600_000); if (ms < every / 2 || ms > every * 2) request(ms)

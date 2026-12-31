@@ -54,6 +54,7 @@ fun validVarName(s: String) = Regex("""[\p{L}_][\p{L}\p{N}_]*""").matches(s) && 
     Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 60.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(when (typeOf(v)) { VarType.TEXT -> Icons.Outlined.TextFields; VarType.NUMBER -> Icons.Outlined.Numbers; VarType.BOOL -> Icons.Outlined.ToggleOn; VarType.JSON -> Icons.Outlined.DataObject }, typeOf(v).label, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp)) { Text(name, style = MaterialTheme.typography.titleSmall); Text(shown, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        if (!isSecretKey(name)) remember(v) { Geo.find(v.toValue()) }?.let { (la, lo) -> MapMenu(la, lo) }
         Act(Icons.Outlined.Delete, tr("Elimina $name", "Delete $name"), tint = MaterialTheme.colorScheme.onSurfaceVariant, onClick = delete)
     }
 }

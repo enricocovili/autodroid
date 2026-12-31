@@ -9,7 +9,8 @@ import java.util.Base64
 
 // Nessun import Android: provato in JVM.
 
-class HttpCall(val url: String, val method: String = "GET", val headers: List<Pair<String, String>> = emptyList(), val body: ByteArray? = null, val timeoutMs: Int = 30_000, val follow: Boolean = true, val file: File? = null, val maxBytes: Long = 2_000_000)
+class HttpCall(val url: String, val method: String = "GET", val headers: List<Pair<String, String>> = emptyList(), val body: ByteArray? = null, val timeoutMs: Int = 30_000, val follow: Boolean = true, val file: File? = null, val maxBytes: Long = 2_000_000,
+    /** Falso = si chiede sempre una copia nuova; alcune piattaforme aggiungono da sole «Cache-Control: no-cache». */ val caches: Boolean = false)
 class HttpReply(val code: Int, val headers: Map<String, String>, val body: String, val bytes: Long, val url: String)
 
 object HttpClient {
@@ -28,7 +29,7 @@ object HttpClient {
             if (url.protocol != "http" && url.protocol != "https") throw IOException("Protocollo non ammesso: ${url.protocol}")
             val c = url.openConnection() as HttpURLConnection
             try {
-                c.requestMethod = method; c.connectTimeout = r.timeoutMs; c.readTimeout = r.timeoutMs; c.instanceFollowRedirects = false; c.useCaches = false
+                c.requestMethod = method; c.connectTimeout = r.timeoutMs; c.readTimeout = r.timeoutMs; c.instanceFollowRedirects = false; c.useCaches = r.caches
                 // Le credenziali, anche in intestazioni personalizzate, non seguono un redirect verso un altro server o verso http.
                 val same = url.host.equals(origin.host, true) && url.port == origin.port && url.protocol == origin.protocol
                 for ((k, v) in r.headers) if (same || k.lowercase() in setOf("accept", "accept-language", "content-type", "user-agent")) c.addRequestProperty(k, v)

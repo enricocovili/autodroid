@@ -38,8 +38,8 @@ fun Field.visible(d: Def, n: Node) = showIf?.let { (k, s) -> (n.p[k] ?: d.field(
     Text(label, Modifier.padding(bottom = 6.dp).clearAndSetSemantics { }, style = MaterialTheme.typography.titleSmall); content()
 }
 
-/** Editor di un parametro, scelto dal tipo del campo. */
-@Composable fun FieldEditor(f: Field, d: Def?, n: Node, m: Macro, onChange: (String) -> Unit) {
+/** Editor di un parametro, scelto dal tipo del campo. [onMany] scrive più parametri insieme: la mappa cambia luogo e raggio, che possono essere campi distinti. */
+@Composable fun FieldEditor(f: Field, d: Def?, n: Node, m: Macro, onMany: ((Map<String, String>) -> Unit)? = null, onChange: (String) -> Unit) {
     val c = LocalContext.current; val v = n.p[f.key] ?: f.def; val key = n.id + f.key
     val globals by Store.globals.collectAsStateWithLifecycle(); val groups = { magicGroups(m, n.id, globals) }
     when (f.type) {
@@ -72,7 +72,9 @@ fun Field.visible(d: Def, n: Node) = showIf?.let { (k, s) -> (n.p[k] ?: d.field(
         FT.HUE -> Labeled(f.label) { HueField(f.label, f.hint, v, onChange) }
         FT.SCENE -> Labeled(f.label) { SceneField(f.label, v, onChange) }
         FT.FIELDS -> Labeled(f.label) { FieldsEditor(key, v, onChange) }
-        FT.PLACE -> Labeled(f.label) { PlaceField(key, v, d?.field("radius") == null && d?.kind != null && f.hint.split(",").size > 2, onChange) }
+        FT.PLACE -> Labeled(f.label) {
+            val own = d?.field("radius"); PlaceField(key, f.label, v, own == null && d?.kind != null && f.hint.split(",").size > 2, own?.let { n.p["radius"] ?: it.def }, if (d?.type == "geofence") 100.0 else 10.0, groups, onChange) { s, r -> if (onMany == null) onChange(s) else onMany(mapOf(f.key to s) + if (r != null) mapOf("radius" to r) else emptyMap()) }
+        }
     }
 }
 
@@ -202,23 +204,36 @@ fun Field.visible(d: Def, n: Node) = showIf?.let { (k, s) -> (n.p[k] ?: d.field(
 
 // ---- luogo ----
 
-/** Il raggio compare qui solo se il blocco non ha un campo proprio. */
-@Composable private fun PlaceField(key: String, v: String, radius: Boolean, onChange: (String) -> Unit) {
+fun noLocation() = tr("Posizione non disponibile. Attiva la geolocalizzazione e riprova, meglio all'aperto.", "Location unavailable. Turn on location and try again, preferably outdoors.")
+
+/** Coordinate, oppure un testo libero quando il luogo viene da una variabile. */
+@Composable private fun PlaceField(key: String, label: String, v: String, radius: Boolean, own: String?, minRadius: Double, groups: () -> List<MagicGroup>, onChange: (String) -> Unit, onPick: (String, String?) -> Unit) {
+    var free by rememberSaveable(key) { mutableStateOf('{' in v) }
+    if (free) {
+        MagicField(key, label, v, tr("latitudine,longitudine", "latitude,longitude"), onChange, groups, mono = true)
+        TextButton({ if ('{' in v) onChange(""); free = false }) { Text(tr("Scrivi le coordinate", "Enter coordinates")) }
+    } else Coordinates(key, v, radius, own, minRadius, { free = true }, onChange, onPick)
+}
+
+/** Il raggio compare qui solo se il blocco non ha un campo proprio, il cui valore è [own]. */
+@Composable private fun Coordinates(key: String, v: String, radius: Boolean, own: String?, minRadius: Double, free: () -> Unit, onChange: (String) -> Unit, onPick: (String, String?) -> Unit) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); val grant = rememberGrant(); val ok = rememberOk(Need.LOCATION)
-    val p = v.split(",").map { it.trim() }; var a by rememberSaveable(key) { mutableStateOf(p.getOrElse(0) { "" }) }; var b by rememberSaveable(key) { mutableStateOf(p.getOrElse(1) { "" }) }; var r by rememberSaveable(key) { mutableStateOf(p.getOrElse(2) { "" }) }; val withRadius = rememberSaveable(key) { radius || p.size > 2 }
+    val p = v.split(',', ';').map { it.trim() }; var a by rememberSaveable(key) { mutableStateOf(p.getOrElse(0) { "" }) }; var b by rememberSaveable(key) { mutableStateOf(p.getOrElse(1) { "" }) }; var r by rememberSaveable(key) { mutableStateOf(p.getOrElse(2) { "" }) }; val withRadius = rememberSaveable(key) { radius || p.size > 2 }
     var busy by remember { mutableStateOf(false) }; var err by remember { mutableStateOf<String?>(null) }
-    fun out() = onChange(if (a.isBlank() && b.isBlank()) "" else "$a,$b" + if (r.isBlank()) "" else ",$r")
+    var map by rememberSaveable(key) { mutableStateOf(false) }
+    fun text() = if (a.isBlank() && b.isBlank()) "" else "$a,$b" + if (r.isBlank()) "" else ",$r"
+    fun out() = onChange(text())
     fun num(s: String) = s.replace(',', '.').filter { it.isDigit() || it == '.' || it == '-' }
     @Composable fun RowScope.box(l: String, x: String, set: (String) -> Unit) = OutlinedTextField(x, { set(num(it)); out() }, Modifier.weight(1f), label = { Text(l) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), colors = fieldColors())
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { box(tr("Latitudine", "Latitude"), a) { a = it }; box(tr("Longitudine", "Longitude"), b) { b = it } }
     Spacer(Modifier.height(8.dp))
+    if (withRadius) { Row { box(tr("Raggio in metri", "Radius in metres"), r) { r = it } }; Spacer(Modifier.height(8.dp)) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (withRadius) box(tr("Raggio in metri", "Radius in metres"), r) { r = it }
+        FilledTonalButton({ map = true }, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Outlined.Map, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Scegli sulla mappa", "Pick on map"), textAlign = TextAlign.Center) }
         Box(Modifier.weight(1f)) { OutlinedButton({
             if (!ok) grant(Need.LOCATION) else { busy = true; err = null; scope.launch {
                 val l = currentLocation(c); busy = false
-                if (l == null) err = tr("Posizione non disponibile. Attiva la geolocalizzazione e riprova, meglio all'aperto.", "Location unavailable. Turn on location and try again, preferably outdoors.")
-                else { a = "%.6f".format(java.util.Locale.ROOT, l.latitude); b = "%.6f".format(java.util.Locale.ROOT, l.longitude); out() }
+                if (l == null) err = noLocation() else { a = Geo.coord(l.latitude); b = Geo.coord(l.longitude); out() }
             } }
         }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(tr("Usa posizione attuale", "Use current location"), textAlign = TextAlign.Center) } }
     }
@@ -226,6 +241,15 @@ fun Field.visible(d: Def, n: Node) = showIf?.let { (k, s) -> (n.p[k] ?: d.field(
     val la = a.toDoubleOrNull(); val lo = b.toDoubleOrNull()
     if ((a.isNotBlank() || b.isNotBlank()) && (la == null || lo == null || la !in -90.0..90.0 || lo !in -180.0..180.0)) Hint(tr("Coordinate incomplete o fuori intervallo", "Coordinates are incomplete or out of range"), true)
     else if (r.isNotBlank() && r.toDoubleOrNull().let { it == null || it <= 0 }) Hint(tr("Il raggio deve essere maggiore di zero", "The radius must be greater than zero"), true)
+    val at = if (la != null && lo != null && Geo.valid(la, lo)) la to lo else null
+    Row { if (at != null) MapMenu(at.first, at.second, tr("Apri nella mappa", "Open in maps")); TextButton(free) { Text(tr("Usa una variabile", "Use a variable")) } }
+    Hint(tr("«Scegli sulla mappa» scarica le immagini da openstreetmap.org, che vede quale zona guardi.", "“Pick on map” downloads images from openstreetmap.org, which sees the area you view."))
+    // Il raggio scritto insieme al luogo prevale su quello del campo separato, come durante l'esecuzione.
+    if (map) MapPicker(at, (if (withRadius && r.isNotBlank()) r else own)?.trim()?.toDoubleOrNull()?.takeIf { it > 0 } ?: if (withRadius && own == null) 200.0 else null, minRadius, { map = false }) { p, m ->
+        map = false; if (p != null) { a = Geo.coord(p.first); b = Geo.coord(p.second) }
+        val inside = withRadius && (own == null || r.isNotBlank()); if (m != null && inside) r = m.toString()
+        onPick(if (p != null || m != null && inside) text() else v, m?.takeIf { !inside }?.toString())
+    }
 }
 
 @SuppressLint("MissingPermission")

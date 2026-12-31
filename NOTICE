@@ -47,8 +47,11 @@ Downloaded by the user, not included
 ------------------------------------
 OCR language data, https://github.com/tesseract-ocr/tessdata_fast, Apache-2.0
 
-Online service
---------------
+Online services
+---------------
+Map by OpenStreetMap (https://www.openstreetmap.org/copyright), data under
+ODbL 1.0, (c) OpenStreetMap contributors. The map to choose a place downloads
+its images from tile.openstreetmap.org, only while it is open.
 Weather data by Open-Meteo.com (https://open-meteo.com), CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/). The free service is for
 non-commercial use only.

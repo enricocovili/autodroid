@@ -58,7 +58,7 @@ fun readLicences(s: String): List<Licence> = s.lines().map { it.trim() }.filter 
     val nav = LocalNav.current; val c = LocalContext.current
     val l by produceState(emptyList<Licence>()) { value = withContext(Dispatchers.IO) { readLicences(c.assets.open("licenses/index.txt").bufferedReader().readText()) } }
     Page(tr("Licenze open source", "Open source licences"), { nav.pop() }) { pad -> PageList(pad) {
-        item { Text(tr("AutoDroid esiste grazie a questi progetti. Tocca una voce per leggere la licenza completa. I dati meteo sono di Open-Meteo.com, con licenza CC BY 4.0.", "AutoDroid exists thanks to these projects. Tap one to read its full licence. Weather data by Open-Meteo.com, under CC BY 4.0."), Modifier.padding(bottom = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Text(tr("AutoDroid esiste grazie a questi progetti. Tocca una voce per leggere la licenza completa. I dati meteo sono di Open-Meteo.com, con licenza CC BY 4.0. La mappa per scegliere un luogo è di © OpenStreetMap contributors, con licenza ODbL.", "AutoDroid exists thanks to these projects. Tap one to read its full licence. Weather data by Open-Meteo.com, under CC BY 4.0. The map used to choose a place is by © OpenStreetMap contributors, under the ODbL."), Modifier.padding(bottom = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(l.size) { i -> val x = l[i]; Line(x.name, "${x.by}\n${x.id}", onClick = { nav.push(Route.Licence(x.name, x.file, x.url)) }); Divide() }
     } }
 }

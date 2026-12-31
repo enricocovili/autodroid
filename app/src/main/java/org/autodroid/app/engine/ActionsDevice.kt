@@ -92,11 +92,14 @@ internal fun deviceActions() {
 internal fun locationActions() {
     val need = setOf(Need.LOCATION, Need.BG_LOCATION); val acc = choice("accuracy", "Precisione", "Accuracy", "any|La più veloce|Fastest", "gps|Alta (GPS)|High (GPS)", "network|Approssimativa (reti)|Approximate (networks)"); val to = numb("timeout", "Tempo massimo (secondi)", "Timeout (seconds)", "30")
     suspend fun Args.where() = Probe.location(this["accuracy"], (num("timeout", 30.0).coerceIn(1.0, 600.0) * 1000).toLong())
-    action("location_get", Cat.LOCATION, "Rileva la posizione", "Get location", acc, to, choice("give", "Risultato", "Result", "text|Testo latitudine,longitudine|Text latitude,longitude", "map|Dizionario con tutti i dati|Dictionary with all data"), variable(), needs = need) { a ->
-        val l = a.where(); a.save(if (a["give"] == "text") "${l.latitude},${l.longitude}" else mapOf("lat" to l.latitude, "lon" to l.longitude, "accuracy" to l.accuracy.toDouble(), "altitude" to l.altitude, "speed_kmh" to l.speed * 3.6, "time" to (l.time / 1000).toDouble()))
+    action("location_get", Cat.LOCATION, "Rileva la posizione", "Get location", acc, to, choice("give", "Risultato", "Result", "text|Testo latitudine,longitudine|Text latitude,longitude", "map|Dizionario con tutti i dati|Dictionary with all data", "osm|Link a OpenStreetMap|OpenStreetMap link", "google|Link a Google Maps|Google Maps link"), variable(), needs = need) { a ->
+        val l = a.where(); val osm = Geo.osm(l.latitude, l.longitude); val google = Geo.google(l.latitude, l.longitude)
+        a.save(when (a["give"]) { "text" -> "${l.latitude},${l.longitude}"; "osm" -> osm; "google" -> google; else -> mapOf("lat" to l.latitude, "lon" to l.longitude, "accuracy" to l.accuracy.toDouble(), "altitude" to l.altitude, "speed_kmh" to l.speed * 3.6, "time" to (l.time / 1000).toDouble(), "link" to osm, "link_google" to google) })
     }
-    action("location_share", Cat.LOCATION, "Condividi la posizione", "Share location", choice("how", "Come", "How", "share|Scegli l'app|Choose app", "sms|SMS|SMS"), text("number", "Numero", "Number", showIf = "how" to setOf("sms")), text("text", "Testo prima del link", "Text before the link"), acc, to, needs = need) { a ->
-        val l = a.where(); val t = (a["text"] + " https://www.openstreetmap.org/?mlat=${l.latitude}&mlon=${l.longitude}#map=17/${l.latitude}/${l.longitude}").trim()
+    action("location_share", Cat.LOCATION, "Condividi la posizione", "Share location", choice("how", "Come", "How", "share|Scegli l'app|Choose app", "sms|SMS|SMS"), text("number", "Numero", "Number", showIf = "how" to setOf("sms")), text("text", "Testo prima del link", "Text before the link"),
+        choice("map", "Mappa del link", "Map for the link", "osm|OpenStreetMap", "google|Google Maps", "both|Entrambe|Both"), acc, to, needs = need) { a ->
+        val l = a.where(); val osm = Geo.osm(l.latitude, l.longitude); val google = Geo.google(l.latitude, l.longitude)
+        val t = (a["text"] + " " + when (a["map"]) { "google" -> google; "both" -> "$google $osm"; else -> osm }).trim()
         if (a["how"] == "sms") Sms.send(Args(Node("sms_send", mapOf("number" to a["number"], "text" to t)), Registry.get(Kind.ACTION, "sms_send")!!, a.scope))
         else launch(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null))
     }

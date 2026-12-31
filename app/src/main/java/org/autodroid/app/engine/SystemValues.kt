@@ -198,7 +198,7 @@ object SystemValues {
 
         v("last_loc_latlong", "Ultima posizione (lat,lon)", "Last location (lat,lon)", loc { "${it.latitude},${it.longitude}" }); v("last_loc_lat", "Ultima latitudine", "Last latitude", loc { it.latitude }); v("last_loc_long", "Ultima longitudine", "Last longitude", loc { it.longitude })
         v("last_loc_alt", "Ultima altitudine (m)", "Last altitude (m)", loc { r2(it.altitude) }); v("last_loc_accuracy", "Precisione (m)", "Accuracy (m)", loc { r2(it.accuracy.toDouble()) })
-        v("last_loc_link", "Link alla mappa", "Map link", loc { "https://www.openstreetmap.org/?mlat=${it.latitude}&mlon=${it.longitude}#map=17/${it.latitude}/${it.longitude}" })
+        v("last_loc_link", "Link alla mappa (OpenStreetMap)", "Map link (OpenStreetMap)", loc { Geo.osm(it.latitude, it.longitude) }); v("last_loc_link_google", "Link alla mappa (Google Maps)", "Map link (Google Maps)", loc { Geo.google(it.latitude, it.longitude) })
         v("last_loc_age_timestamp", "Momento dell'ultima posizione (Unix)", "Last location time (Unix)", loc { (it.time / 1000).toDouble() }); v("last_loc_speed_kmh", "Velocità (km/h)", "Speed (km/h)", loc { r2(it.speed * 3.6) }); v("last_loc_speed_mph", "Velocità (mph)", "Speed (mph)", loc { r2(it.speed * 2.23694) })
 
         v("macro_count", "Numero di macro", "Number of macros") { Store.macros.value.size }; v("macro_enabled_count", "Macro attive", "Enabled macros") { Store.macros.value.count { it.enabled } }; v("global_variable_count", "Variabili globali", "Global variables") { Store.globals.value.size }

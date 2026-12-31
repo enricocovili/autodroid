@@ -168,7 +168,7 @@ private fun sensors() {
 
 private fun location() {
     trig("geofence", LOCATION, "Arrivo o partenza da un luogo", "Arriving at or leaving a place", states("enter|Arrivo|Arriving", "exit|Partenza|Leaving"), Field("place", "Luogo", "Place", FT.PLACE, hint = "41.9028,12.4964"), numb("radius", "Raggio in metri, almeno 100 (se non indicato nel luogo)", "Radius in metres, at least 100 (if not set in the place)", "200"),
-        needs = setOf(Need.LOCATION, Need.BG_LOCATION), gives = "geofence_lat geofence_lon geofence_distance state") { a, e -> targeted(a, e) && state(a, e) }
+        needs = setOf(Need.LOCATION, Need.BG_LOCATION), gives = "geofence_lat geofence_lon geofence_distance geofence_link geofence_link_google state") { a, e -> targeted(a, e) && state(a, e) }
     trig("gps_state", LOCATION, "Posizione attiva o disattiva", "Location turned on or off", onOffAny("Si attiva|Turns on", "Si disattiva|Turns off"), gives = "state", match = sameState)
 }
 
