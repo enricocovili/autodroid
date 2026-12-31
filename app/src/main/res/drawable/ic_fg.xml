@@ -1,7 +1,9 @@
-<!-- Un circuito: trigger (cerchio), vincolo (rombo), azione (quadrato). Le stesse forme distinguono i blocchi nell'app. -->
+<!-- Un robot fatto con le forme dei blocchi: occhi trigger (cerchio) e azione (quadrato), antenna vincolo (rombo). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M37,37 L71,71" android:strokeColor="#F2C14E" android:strokeWidth="4" />
-    <path android:fillColor="#F2C14E" android:pathData="M37,28 a9,9 0,1 1,0 18 a9,9 0,1 1,0 -18 Z" />
-    <path android:fillColor="#F4F7F4" android:pathData="M54,43 L65,54 L54,65 L43,54 Z" />
-    <path android:fillColor="#F2C14E" android:pathData="M65,62 h12 a3,3 0,0 1,3 3 v12 a3,3 0,0 1,-3 3 h-12 a3,3 0,0 1,-3 -3 v-12 a3,3 0,0 1,3 -3 Z" />
+    <path android:fillColor="#12372A" android:pathData="M54,24 L61,31 L56,36 V44 H52 V36 L47,31 Z" />
+    <path android:fillColor="#12372A" android:pathData="M27.5,53 h53 a4,4 0,0 1,4 4 v6 a4,4 0,0 1,-4 4 h-53 a4,4 0,0 1,-4 -4 v-6 a4,4 0,0 1,4 -4 Z" />
+    <path android:fillColor="#12372A" android:pathData="M43,42 h22 a13,13 0,0 1,13 13 v11 a13,13 0,0 1,-13 13 h-22 a13,13 0,0 1,-13 -13 v-11 a13,13 0,0 1,13 -13 Z" />
+    <path android:fillColor="#F2C14E" android:pathData="M43.5,50 a6.5,6.5 0,1 1,0 13 a6.5,6.5 0,1 1,0 -13 Z" />
+    <path android:fillColor="#F2C14E" android:pathData="M60.4,50 h8.2 a2.4,2.4 0,0 1,2.4 2.4 v8.2 a2.4,2.4 0,0 1,-2.4 2.4 h-8.2 a2.4,2.4 0,0 1,-2.4 -2.4 v-8.2 a2.4,2.4 0,0 1,2.4 -2.4 Z" />
+    <path android:pathData="M47,68.5 Q54,73.5 61,68.5" android:strokeColor="#F2C14E" android:strokeLineCap="round" android:strokeWidth="3.5" />
 </vector>
