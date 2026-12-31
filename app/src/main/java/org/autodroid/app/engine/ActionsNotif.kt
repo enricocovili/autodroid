@@ -82,7 +82,7 @@ internal fun notificationActions() {
         // Uri univoco: due PendingIntent con soli extra diversi sarebbero lo stesso oggetto.
         fun broadcast(k: Int, label: String, macro: String) = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, NotifyReceiver::class.java).setData(Uri.fromParts("autodroid", "$tag/$k", null)).putExtra("tag", tag).putExtra("button", label).putExtra("macro", macro).putExtra("from", from).putExtra("close", !a.bool("ongoing")), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         fun open(i: Intent) = PendingIntent.getActivity(ctx, tag.hashCode(), i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val b = Notification.Builder(ctx, ch).setSmallIcon(R.drawable.ic_act_notify).setContentTitle(a["title"].ifBlank { a.scope.macro?.name ?: "AutoDroid" }).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setOngoing(a.bool("ongoing")).setAutoCancel(!a.bool("ongoing")).setShowWhen(true)
+        val b = Notification.Builder(ctx, ch).setSmallIcon(R.drawable.ic_stat).setContentTitle(a["title"].ifBlank { a.scope.macro?.name ?: "AutoDroid" }).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setOngoing(a.bool("ongoing")).setAutoCancel(!a.bool("ongoing")).setShowWhen(true)
         a.num("timeout").let { if (it > 0) b.setTimeoutAfter((it * 1000).toLong()) }
         if (a["url"].isNotBlank()) b.setContentIntent(open(Intent(Intent.ACTION_VIEW, Uri.parse(a["url"].trim()))))
         else if (a["macro"].isNotBlank()) b.setContentIntent(broadcast(0, "", (Store.findMacro(a["macro"]) ?: fail(tr("Macro inesistente", "Macro not found"))).id))

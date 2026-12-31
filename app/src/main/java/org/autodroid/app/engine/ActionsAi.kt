@@ -56,7 +56,7 @@ object Approvals {
         if (!nm.areNotificationsEnabled() || nm.getNotificationChannel("approve")?.importance == NotificationManager.IMPORTANCE_NONE) fail(tr("Le notifiche per le approvazioni sono disattivate", "Approval notifications are turned off"))
         val id = "approve-" + newId(); val answer = CompletableDeferred<Boolean>(); pending[id] = answer
         fun reply(ok: Boolean, k: Int) = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, ApprovalReceiver::class.java).setData(Uri.fromParts("autodroid", "$id/$k", null)).putExtra("id", id).putExtra("ok", ok), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val b = Notification.Builder(ctx, "approve").setSmallIcon(R.drawable.ic_act_notify).setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setShowWhen(true)
+        val b = Notification.Builder(ctx, "approve").setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setShowWhen(true)
             // Sulla schermata di blocco il contenuto segue l'impostazione dell'utente per le notifiche riservate.
             .setVisibility(Notification.VISIBILITY_PRIVATE).setDeleteIntent(reply(false, 0))
             .addAction(Notification.Action.Builder(null, yes, reply(true, 1)).setAuthenticationRequiredCompat().build()).addAction(Notification.Action.Builder(null, no, reply(false, 2)).build())
