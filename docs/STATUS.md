@@ -1,11 +1,11 @@
 # Test status
 
-Version 0.2.0, updated on 31/12/2026. All three phases of the [plan](PLAN.md) are written: **101 triggers, 141 actions, 68 constraints**. Wear OS was left out by choice.
+Version 0.2.1, updated on 31/12/2026. All three phases of the [plan](PLAN.md) are written: **101 triggers, 141 actions, 68 constraints**. Wear OS was left out by choice.
 "Written" does not mean "tested": each section below says what was really tried.
 
 Test phone: Xiaomi Mi MIX 2, LineageOS, Android 11 (API 30), **without root and without Shizuku**.
 
-## After 0.2.0, not released yet
+## New in 0.2.1
 
 **Reading aloud**, written and tested on 31/12/2026. A screen in Settings with speed and female or male voice for each language, used by the `speak` block and by the assistant; the block can also ask for a female or male voice. The voices are those of the phone's speech engine: AutoDroid adds none.
 
