@@ -1,9 +1,34 @@
 # Test status
 
-Version 0.1.0, updated on 30/12/2026. All three phases of the [plan](PLAN.md) are written: **101 triggers, 141 actions, 68 constraints**. Wear OS was left out by choice.
+Version 0.2.0, updated on 31/12/2026. All three phases of the [plan](PLAN.md) are written: **101 triggers, 141 actions, 68 constraints**. Wear OS was left out by choice.
 "Written" does not mean "tested": each section below says what was really tried.
 
 Test phone: Xiaomi Mi MIX 2, LineageOS, Android 11 (API 30), **without root and without Shizuku**.
+
+## New in 0.2.0
+
+Written and tested on 31/12/2026. 344 automatic tests run on the PC without failures; tried on the Pixel 10a with Android 17 where stated.
+
+**Works on the phone**
+
+- **Update from 0.1.0:** macros, AI service, key and model are kept, and the services restart by themselves.
+- **Icon:** launcher, app info and status bar. In the notification shade Android kept showing the old icon from its cache.
+- **"Pick on map"** for a geofence: tapping, dragging, current location, radius circle and slider. With AutoDroid's network blocked, a message with "Retry" appears after about 15 seconds, then the map recovers.
+- **"Open in maps":** the system's choice of maps app, Google Maps and OpenStreetMap in the browser; also next to variables and in the data of a tested block.
+- **`location_get`:** the dictionary with the two new links.
+- **AI services:** the list, a wrong OpenAI key (clear error, key masked by the service), and an "Advanced" server simulated on the PC (address completed, models listed). With Claude Haiku 5.5, the free check and one typed question to the assistant.
+
+**Only on the PC, with simulated servers:** requests and answers of OpenAI, OpenRouter, Gemini, DeepSeek, Mistral and Groq, tools and structured data included. No real account was used.
+
+**Not tested**
+
+- **Signing in with OpenRouter or with a ChatGPT plan** (experimental): never tried with a real account. OpenAI documents it for open source apps, but does not mention Android. Signing in with a Claude subscription is not offered, because Anthropic does not allow it in other apps.
+- **Map:** pinch and double tap to zoom, landscape, the screen reader, a denied location permission, a phone without a maps app or browser.
+- **`geofence_link`, `geofence_link_google`, `location_share`** with the new map choice.
+- **Themed icon**, quick settings tiles and macro widget with the new icon.
+- **LM Studio, llama.cpp and vLLM** as real servers.
+
+The map comes from openstreetmap.org, which sees the area viewed. It is downloaded only while the map is open and stops at 85° of latitude.
 
 ## Tested on the phone and working
 

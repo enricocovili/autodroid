@@ -2,7 +2,7 @@
 
 Free, open source automation for Android 10 and later. No ads, no telemetry.
 
-Build macros from triggers, constraints and actions, or ask the voice assistant to do things for you (it needs a Claude API key or an Ollama server).
+Build macros from triggers, constraints and actions, or ask the voice assistant to do things for you (it needs an AI service: Claude, OpenAI, OpenRouter, Gemini and others, or a model on your own computer).
 
 **[Download the APK](https://github.com/enricocovili/autodroid/releases/latest/download/AutoDroid.apk)** · [all releases](https://github.com/enricocovili/autodroid/releases)
 
