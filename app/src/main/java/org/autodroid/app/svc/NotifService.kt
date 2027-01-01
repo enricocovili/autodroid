@@ -31,7 +31,8 @@ class NotifService : NotificationListenerService() {
         synchronized(seen) { seen[s.key]?.gone = System.currentTimeMillis() }
         l.emitIf("notification", vars(s) + mapOf("state" to "removed", "not_duplicate" to (s.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0).toString()))
     }
-    private fun mine(s: StatusBarNotification) = s.packageName == packageName && s.id == MainService.ID
+    /** Solo la notifica del servizio: quelle delle macro usano lo stesso numero, ma hanno sempre un'etichetta. */
+    private fun mine(s: StatusBarNotification) = s.packageName == packageName && s.id == MainService.ID && s.tag == null
 
     private fun vars(s: StatusBarNotification): Map<String, String> {
         val n = s.notification; val x = n.extras; fun t(k: String) = runCatching { x.getCharSequence(k)?.toString() }.getOrNull().orEmpty().take(10_000)
